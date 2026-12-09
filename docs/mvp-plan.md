@@ -1,0 +1,301 @@
+# dota2-helper MVP plan
+
+This plan builds the first version of a helper that suggests Dota 2 items on your phone while you play.
+The app reads your own hero, gold, items, and game clock from Dota's Game State Integration (GSI).
+You enter the five enemy heroes and their positions once per match, plus your own position.
+Suggestions come from STRATZ and OpenDota statistics and a small set of counter-item rules. There is no AI in this version.
+The app runs on Windows, macOS, and Linux, finds Dota by itself, and writes the GSI config file for you.
+M0 runs first, M1 and M4 run next, and M2, M3, M5, and M6 follow in that order.
+
+## How to read this
+
+One box is one unit of work. Every box names the evidence that checks it. A nested box is a sub-step of the box above it. Check a box only when its evidence exists, a file, a log line, a screenshot, a test run, or a SHA. The body is a how-to. The appendices explain and record.
+
+This plan stays at milestone level on purpose. Before a milestone starts, we break it into PR-sized tasks and add the file lists and the detailed checks. Each milestone then runs `playbooks/feature.md` from poteto-mode, one milestone at a time. You review each milestone before the next one starts.
+
+Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked. Live boxes that need Dota run on your Windows PC. Everything else runs on this Mac first.
+
+## Program checklist
+
+### Settle these decisions before M1
+
+Each decision has a default. The plan assumes the default until you say otherwise.
+
+- [x] Decision 1, the launch option. Dota sends GSI data only when its launch options contain `-gamestateintegration`, and that setting lives in Steam, not in the config file. The default is to detect the missing option and show the exact steps with a copy button. The alternative is a button that writes the option into Steam's `localconfig.vdf` for you, which works only while Steam is closed. You accepted the default in chat on 2026-12-09.
+- [x] Decision 2, the app window. The default is a page in your normal browser on the PC, opened at startup, plus a QR code in the terminal. The alternative is a desktop window app such as Electron. You accepted the default in chat on 2026-12-09.
+- [x] Decision 3, how you start it. The default for the MVP is `npm start` from the cloned repo, with Node.js 24 or later installed. A single packaged `.exe` comes after the MVP. You accepted the default in chat on 2026-12-09.
+- [ ] Create a free STRATZ API token by signing in at stratz.com with Steam. Evidence is one successful query in M4.
+
+### Run the milestones in order
+
+- [ ] M0 runs first. Evidence is green CI on all three operating systems.
+- [ ] M1 and M4 both start after M0 and do not touch the same code. Evidence is their own boxes.
+- [ ] M2 starts after M1. M3 starts after M2.
+- [ ] M5 starts after M2 and M4. M3 shows its output.
+- [ ] M6 runs last.
+- [ ] Start every live box on the Windows PC with a fresh `git pull`. M2, M5, and M6 also play one bot match there. Evidence is the note in each milestone's live box.
+
+### For every milestone
+
+- [ ] Break the milestone into PR-sized tasks and agree on them in chat before any code. Evidence is the task list.
+- [ ] Run typecheck, lint, and tests before each push. Evidence is the CI run.
+- [ ] Check the live boxes on the real surface, the Windows PC with Dota for game features and a phone for page features. Evidence is the note or screenshot each live box names.
+
+## Set up the project skeleton (M0)
+
+**Depends on.** None.
+
+**Build.**
+
+- [ ] Create a TypeScript Node.js project with one start command, `npm start`.
+- [ ] Add typecheck, lint, and test commands.
+- [ ] Add a CI job that runs those commands on Windows, macOS, and Linux.
+- [ ] Push the project to the private GitHub repository `kuguarpwnz/dota2-helper` so the Windows PC can clone it.
+
+**You see.**
+
+- [ ] `npm start` prints a startup line on this Mac, and the CI run is green on all three operating systems.
+
+**Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] One smoke test passes in CI on all three operating systems.
+
+**Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Clone the repository on the Windows PC, run `npm install` and `npm start`, and see the same startup line.
+
+## Set up Dota for GSI with no manual config (M1)
+
+**Depends on.** M0.
+
+**Build.**
+
+- [ ] Find every Steam install on the machine.
+  - [ ] On Windows, read the `SteamPath` registry value and check the default Program Files folders.
+  - [ ] On macOS, check `~/Library/Application Support/Steam`.
+  - [ ] On Linux, check the native, Flatpak, and Snap Steam folders.
+- [ ] Read `steamapps/libraryfolders.vdf` in each Steam install and pick the library that lists app `570`, which is Dota 2.
+- [ ] Write the GSI config file into `game/dota/cfg/gamestate_integration/` with a random auth token. Running setup twice leaves the same file.
+- [ ] Ask Dota only for the data blocks the app uses, and set the update interval to about half a second. Valve says GSI can lower the frame rate, so the app asks for as little as it needs.
+- [ ] Read each Steam account's `localconfig.vdf` and check the Dota launch options for `-gamestateintegration`. Handle a missing option per decision 1.
+- [ ] Report setup as one status. Its values are Steam not found, Dota not installed, launch option missing, and ready.
+
+**You see.**
+
+- [ ] On this Mac the status reads "Dota not installed", because Steam is installed here but Dota is not.
+- [ ] On the Windows PC the status reads "ready" once the launch option is set, and the config file exists in the Dota folder.
+
+**Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Tests run the detector against fake Steam folders for each operating system. The cases are Dota in a second library on another drive, Dota missing, an existing config file, and a launch option line that already has other options.
+
+**Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] On the Windows PC, delete the config file, start the app, and confirm the app writes it again without asking anything.
+- [ ] On this Mac, confirm the status says Dota is not installed.
+
+## Read the live game into one game state (M2)
+
+**Depends on.** M1.
+
+**Build.**
+
+- [ ] Accept GSI posts on `127.0.0.1` only, and reject any post without the auth token.
+- [ ] Parse each post into one game state with your hero, level, game clock, gold, net worth, GPM, inventory, backpack, stash, neutral item, account ID, and match ID. Parsing happens once, where the data enters the app.
+- [ ] Track the match as one state machine. Its phases are no game, hero selection, strategy time, pre-game, in progress, and post-game. A new match ID clears the previous match setup.
+- [ ] In dev mode, record every raw post to a file. Add a replay command that sends a recording back to the app at real speed or faster.
+
+**You see.**
+
+- [ ] A debug page shows the current game state and updates while a bot match runs.
+
+**Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Parser and state machine tests run on a recording from a real Windows bot match. The recording covers hero selection, laning with item buys, a death, and the end of the game.
+
+**Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Windows checkpoint. Play a bot match on the PC with the app running in dev mode. Remove the account ID and player name from the recording, then commit it as a test fixture.
+- [ ] Replay that recording on this Mac and see the same phases on the debug page.
+
+## Show the app on the PC and the phone (M3)
+
+**Depends on.** M2.
+
+**Build.**
+
+- [ ] Serve one web page from the app. Open it in the PC's browser at startup and print a QR code in the terminal.
+- [ ] Listen on the local network with a long random token in the page address. The QR code carries the token, so the phone needs no typing. Requests without the token get no data.
+- [ ] Push every state change to all open pages over a WebSocket.
+- [ ] Build three screens.
+  - [ ] Setup status, from M1.
+  - [ ] Match setup, with your position and the five enemy heroes. Each enemy has a position picker. If the M4 data shows a hero's most played position, the picker starts there.
+  - [ ] Live view, with your hero, the clock, your gold, and the suggestion list from M5.
+- [ ] Keep the match setup per match ID, so a page reload or a second device shows the same picks.
+
+**You see.**
+
+- [ ] You scan the QR code with your phone, pick five enemies and their positions, and the PC page shows the same picks at once.
+
+**Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Tests cover the token check and the match setup rules. The rules are five different enemy heroes and each position from 1 to 5 used once.
+
+**Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Windows checkpoint. Start the app on the PC and open the page from a phone on the same Wi-Fi. Write down whether Windows asked to allow network access, and what you clicked.
+- [ ] Replay a recording and watch the phone's live view follow it.
+
+## Load item and hero data (M4)
+
+**Depends on.** M0.
+
+**Build.**
+
+- [ ] With your token, run the STRATZ queries by hand before writing any parser. Confirm the field names, the unit of `time`, and the sample sizes for one hero and position in one week. Evidence is the saved responses.
+- [ ] Download the hero and item constants from OpenDota. They have names, image paths, item costs, components, and recipe costs. Cache them on disk and refresh them when OpenDota reports a new patch.
+- [ ] Load hero and item images from the Steam CDN, using the image paths in the OpenDota constants.
+- [ ] Add a settings field for the STRATZ token. The token stays on this machine.
+- [ ] Download item statistics from STRATZ with `itemStartingPurchase`, `itemFullPurchase`, and `itemBootPurchase`, filtered by hero, position, and rank bracket. Each row has an item, a time, a match count, and a win count. Fetch a hero the first time you play it, and cache the result per hero, position, bracket, and patch.
+- [ ] Send `User-Agent: STRATZ_API` with every STRATZ request, because Cloudflare blocks requests without it.
+- [ ] Show "Data from STRATZ and OpenDota" with links on the settings page. The free STRATZ token terms ask for a link back.
+- [ ] When there is no STRATZ token, fall back to OpenDota. Its item popularity has counts per game phase from pro matches, and its item timings have win rates for items that cost 1,400 gold or more. Neither has positions.
+- [ ] Pick your rank bracket from your OpenDota rank, using the account ID from GSI. Map it to the STRATZ bracket groups, Herald and Guardian, Crusader and Archon, Legend and Ancient, or Divine and Immortal. If the profile is private or has no rank, use a bracket setting.
+- [ ] Bundle a small data snapshot in the repository, so the app works offline and the tests never call the network.
+
+**You see.**
+
+- [ ] The settings page shows the current patch, your bracket and where it came from, and the time of the last data download.
+
+**Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Parser tests run on saved STRATZ and OpenDota responses. A response in an unexpected shape fails the parse with a clear message instead of reaching the engine.
+
+**Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] With your real STRATZ token, download data for one hero and position. Compare three items with the same hero page on the STRATZ website and write down the numbers.
+
+## Suggest items from rules and statistics (M5)
+
+**Depends on.** M2 and M4. M3 shows the result.
+
+**Build.**
+
+- [ ] Write the engine as one pure function. The input is the game state, the match setup, the item data, the hero statistics, and the counter rules. The output is a ranked list of items, each with a reason, its cost, and the gold you still need.
+- [ ] Rule 1, the timing build. Rank the items that players of your hero and position buy around the current minute. Weight each item by its win rate above the hero's average and by its sample size, and drop items below a minimum sample.
+- [ ] Rule 2, counters. Tag each enemy hero with threats such as evasion, invisibility, illusions, magic burst, physical burst, disables, silences, healing, and mana burn. Weight each threat by the enemy's position, so a position 1 threat counts more than a position 5 threat. Map each threat to its counter items.
+- [ ] Rule 3, fit. Keep a counter item only if players of your hero and position buy it often enough. This rule keeps Assault Cuirass off Crystal Maiden.
+- [ ] Rule 4, ownership. Skip items you own or have built into a bigger item, and count the components you hold toward an item's cost.
+- [ ] Rule 5, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
+- [ ] Build the hero threat table for every hero by hand. A script that guesses threats from OpenDota ability text gives a first draft, and the reference tool's list (MIT licensed) covers about 60 heroes. Review every row, because the script draft is wrong for some heroes. It missed Riki and tagged Enchantress as an illusion hero.
+
+**You see.**
+
+- [ ] During a replayed match, the live view shows three items with one-line reasons. The list changes when your gold, the clock, or your items change.
+
+**Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Table tests run one scenario each.
+  - [ ] Sven against Phantom Assassin lists an evasion counter that Sven players buy, such as Monkey King Bar.
+  - [ ] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
+  - [ ] An item you own never appears.
+  - [ ] A component you hold lowers the gold still needed for its parent item.
+  - [ ] With no STRATZ token, the engine still returns suggestions from OpenDota data and the counter rules.
+
+**Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Windows checkpoint. Play a bot match with the phone open. Write down each suggestion and whether it made sense. That list feeds the backlog after the MVP.
+
+## Make the first run work without help (M6)
+
+**Depends on.** M3 and M5.
+
+**Build.**
+
+- [ ] Add a first-run flow on the PC page that walks through the setup status, the launch option, and the STRATZ token.
+- [ ] Show a clear message for each failure the user can fix. The cases are no STRATZ token, no network, Dota closed, and the phone blocked by the firewall.
+- [ ] Write the README steps for Windows, macOS, and Linux.
+
+**You see.**
+
+- [ ] A fresh clone on the Windows PC goes from `npm start` to suggestions on the phone by following only the page and the README.
+
+**Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Tests cover each failure message, using the fake Steam folders from M1 and the saved responses from M4.
+
+**Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
+
+- [ ] Windows checkpoint. Delete the app's cache and settings, clone into a new folder, and play one bot match from the README alone. Write down every point where you got stuck.
+
+## Close the program
+
+- [ ] Every box above is checked with its evidence.
+- [ ] Turn the M5 and M6 notes into the backlog for the next version.
+
+## Appendix A. Prototype evidence
+
+The prototypes are throwaway scripts in this session's temporary scratch folder, not in the repository. Each finding says whether it was measured, read in docs or code, or is still unproven.
+
+**Steam and Dota detection works on macOS.** Measured. A script found the Steam folder at `~/Library/Application Support/Steam`, parsed `libraryfolders.vdf`, and reported one library with no app `570`. That result is correct, because Dota is not installed on this Mac.
+
+**Dota needs the `-gamestateintegration` launch option.** Read in search results from three sources, the Overwolf support guide, the Dota Coach FAQ, and the MrBean355 GSI wiki. The reference tool's README asks for the same option.
+
+**Steam stores the launch option in `localconfig.vdf`.** Measured. The path inside the file is `UserLocalConfigStore`, `Software`, `Valve`, `Steam`, `apps`, `570`, `LaunchOptions`. On this Mac the `570` entry exists but has no launch options. Writing the option while Steam is closed is unproven.
+
+**STRATZ needs a token for every request.** Measured. Without a `User-Agent` header, Cloudflare answers 403 with a challenge page. With `User-Agent: STRATZ_API`, the request reaches STRATZ, which answers 403 and asks for a bearer token. Schema introspection gets the same answer.
+
+**The STRATZ item queries take hero, position, and bracket.** Read in code from open-source projects, one dated November 2026. `itemFullPurchase` takes `heroId`, `week`, `bracketBasicIds`, `positionIds`, `minTime`, and `maxTime`, and returns `itemId`, `time`, `matchCount`, and `winCount`. Positions are `POSITION_1` to `POSITION_5`. Unproven until you have a token.
+
+**OpenDota has item costs and recipes but no position data.** Measured. The item constants hold 522 items with cost, components, and category. Of the built items, 87 cost their components plus a recipe, and 36 cost exactly their components. Item popularity is counts only, from pro matches. Item timings have win rates without positions, and small samples, such as 12 games for one item at one time.
+
+**OpenDota allows 60 calls a minute and 3,000 a day without a key.** Measured from the response headers. One explorer query counts as 10 calls.
+
+**OpenDota returns a rank for an account ID.** Measured on a public pro account, which returned `rank_tier` 80.
+
+**Item and hero images load from the Steam CDN.** Measured. The image paths in the OpenDota constants work on `cdn.cloudflare.steamstatic.com`.
+
+**Still unproven.** The GSI data from a real match as a player, which M2 records. The Windows Firewall prompt, which M3 records. The STRATZ field names, time unit, and sample sizes, which M4 checks with your token. The Linux Steam folders on a real machine.
+
+## Appendix B. Alternatives rejected
+
+**Fork the Dota2-help-tool repository.** Its source is safe, but its engine is a set of hand-written rule tables with a Chinese-first interface, packaged as an Electron app. Starting fresh costs little, and the MIT license lets us copy the three parts worth keeping. Those parts are the GSI config install with an auth token, the phone page opened by QR code, and the hero threat list.
+
+**A desktop window app with Electron.** It adds about 100 MB, per-OS packaging, and a second process model for no MVP feature. A page in the normal browser does the same job. Decision 2 can still pick it.
+
+**Read enemy items from Steam's live match API or from the screen.** The live match API can show items bought in the fog of war. That is hidden information, and Valve has banned players over a tool that gave hidden information about opponents. Screen reading is fragile and also outside what Valve supports. The MVP uses only your own GSI data and what you type.
+
+**Scrape Dota2ProTracker.** It has no public API, so scraping breaks without warning. STRATZ covers the same need with an API.
+
+**Use OpenDota alone.** OpenDota item popularity has purchase counts by game phase but no win rates and no positions. It stays as the fallback when there is no STRATZ token.
+
+**Rank items by raw win rate.** Players buy luxury items when they are already winning, so raw buyer win rate rewards the wrong items. The engine weights win rate above the hero's average, together with timing and sample size.
+
+## Appendix C. Risks
+
+**The GSI data in a real match differs from the library docs.** Lands in M2. The first Windows checkpoint records a real bot match before any parser work depends on guesses.
+
+**The STRATZ schema changes.** Lands in M4. Third-party projects logged STRATZ field changes in July, August, and September 2026. The app parses STRATZ responses in one place, fails with a clear message, and falls back to the bundled snapshot and OpenDota.
+
+**STRATZ rate limits.** Lands in M4. The app fetches one hero and position at a time, the first time you play it, and caches the result per patch.
+
+**Windows Firewall blocks the phone.** Lands in M3. The M3 checkpoint records what Windows asks, and M6 turns that into a message on the PC page.
+
+**The launch option is missing.** Lands in M1. Without `-gamestateintegration`, Dota sends nothing and the app looks broken. The setup status names this case directly.
+
+**GSI lowers the frame rate.** Lands in M1. The config asks for few data blocks at a half-second interval. If you notice lower FPS, raise the interval.
+
+**Several Steam accounts on one PC.** Lands in M1. The launch option check reads every account's `localconfig.vdf`, not only the first one.
+
+**Recordings hold personal data.** Lands in M2. GSI posts carry your account ID and name. The recorder strips both before a recording becomes a fixture.
+
+**Linux has no live check.** Lands in M1 and M6. There is no Linux machine with Dota in this setup, so CI tests the Linux Steam folder layouts with fake folders only.
+
+## Appendix D. Links and reading list
+
+Read these before the milestone they serve.
+
+- Before M1 and M2, read the [Dota2GSI library README](https://github.com/antonpup/Dota2GSI) for the GSI data blocks, and the [MrBean355 GSI library guide](https://github.com/MrBean355/dota2-gsi/wiki/Library-Guide) for what Dota sends while you play.
+- Before M1 and M3, read the [Dota2-help-tool repository](https://github.com/skylangy/Dota2-help-tool) for the parts we copy. Those parts are `server/setup.cjs`, `server/phone-bridge.cjs`, and `server/lineup.cjs`.
+- Before M4, read the STRATZ token limits and terms in [STRATZ knowledge base issue 15](https://github.com/STRATZ-Esports/knowledge-base/issues/15). Then read the query shapes in [StratzModels](https://github.com/ekrug3r/StratzModels) and the November 2026 script [coach-bracket-items.mjs](https://github.com/qianhaoq/dota2.ai/blob/main/scripts/coach-bracket-items.mjs).
+- Before M4, read the OpenDota API reference at docs.opendota.com for `constants`, `itemPopularity`, and `scenarios/itemTimings`.
