@@ -1,0 +1,124 @@
+import crypto from 'node:crypto';
+import { once } from 'node:events';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import packageJson from '../package.json' with { type: 'json' };
+import { DEBUG_PAGE, DEBUG_PAGE_CSP } from './debug-page.ts';
+import { advanceMatch, INITIAL_MATCH, type MatchEvent } from './gsi/match.ts';
+import { createRecorder } from './gsi/recorder.ts';
+import { GsiParseError, isJsonObject, parseGsiPost, type GsiSnapshot } from './gsi/snapshot.ts';
+import { appDataDir, ensureToken } from './setup/gsi-config.ts';
+import type { Host } from './setup/host.ts';
+import { describeSetup, runSetup } from './setup/setup.ts';
+
+export type App = { port: number; close(): Promise<void> };
+
+const LISTEN_HOST = '127.0.0.1';
+const MAX_BODY_BYTES = 1024 * 1024;
+
+const describeEvent = (event: MatchEvent) =>
+  event.kind === 'match-started' ? `Match ${event.matchId} started.` : `Phase is now ${event.to.replaceAll('-', ' ')}.`;
+
+export async function startApp(options: {
+  host: Host;
+  port: number;
+  recordTo: string | undefined;
+  log: (line: string) => void;
+}): Promise<App> {
+  const { host, log } = options;
+  log(`dota2-helper ${packageJson.version} started on ${host.platform}, Node ${process.version}`);
+  for (const line of describeSetup(runSetup(host))) log(line);
+  const token = Buffer.from(ensureToken(appDataDir(host)));
+
+  let match = INITIAL_MATCH;
+  let recorder: ReturnType<typeof createRecorder> | undefined;
+  let port = 0;
+
+  async function handlePost(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const body = await readBody(req);
+    if (body === undefined) return send(res, 413);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(body.toString('utf8'));
+    } catch {
+      return send(res, 400);
+    }
+    if (!hasToken(raw, token)) return send(res, 401);
+    let snapshot: GsiSnapshot;
+    try {
+      snapshot = parseGsiPost(raw);
+    } catch (error) {
+      if (error instanceof GsiParseError) return send(res, 400);
+      throw error;
+    }
+    recorder?.record(raw);
+    const next = advanceMatch(match, snapshot, Date.now());
+    match = next.state;
+    for (const event of next.events) log(describeEvent(event));
+    send(res, 200);
+  }
+
+  function handleGet(pathname: string, req: http.IncomingMessage, res: http.ServerResponse): void {
+    if (req.headers.host !== `${LISTEN_HOST}:${port}` && req.headers.host !== `localhost:${port}`) return send(res, 403);
+    if (pathname === '/debug') {
+      return send(res, 200, DEBUG_PAGE, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': DEBUG_PAGE_CSP });
+    }
+    send(res, 200, JSON.stringify(match), { 'content-type': 'application/json' });
+  }
+
+  const server = http.createServer((req, res) => {
+    const { pathname } = new URL(req.url ?? '/', `http://${LISTEN_HOST}`);
+    if (req.method === 'POST' && pathname === '/') {
+      handlePost(req, res).catch((error: unknown) => {
+        log(`Could not handle a game state post: ${error instanceof Error ? error.message : String(error)}`);
+        send(res, 500);
+      });
+    } else if (req.method === 'GET' && (pathname === '/debug' || pathname === '/debug/state')) {
+      handleGet(pathname, req, res);
+    } else {
+      send(res, 404);
+    }
+  });
+
+  server.listen(options.port, LISTEN_HOST);
+  await once(server, 'listening');
+  port = (server.address() as AddressInfo).port;
+  log(`Debug page: http://${LISTEN_HOST}:${port}/debug`);
+
+  if (options.recordTo !== undefined) {
+    recorder = createRecorder(options.recordTo);
+    log(`Recording game state posts to ${recorder.path}`);
+  }
+
+  return {
+    port,
+    close: () =>
+      new Promise((resolve, reject) => {
+        server.close((error) => (error ? reject(error) : resolve()));
+        server.closeAllConnections();
+      }),
+  };
+}
+
+async function readBody(req: http.IncomingMessage): Promise<Buffer | undefined> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size <= MAX_BODY_BYTES) chunks.push(chunk);
+  }
+  return size > MAX_BODY_BYTES ? undefined : Buffer.concat(chunks);
+}
+
+function hasToken(raw: unknown, token: Buffer): boolean {
+  const auth = isJsonObject(raw) ? raw.auth : undefined;
+  const given = isJsonObject(auth) ? auth.token : undefined;
+  if (typeof given !== 'string') return false;
+  const givenBytes = Buffer.from(given);
+  return givenBytes.length === token.length && crypto.timingSafeEqual(givenBytes, token);
+}
+
+function send(res: http.ServerResponse, status: number, body = '', headers: http.OutgoingHttpHeaders = {}): void {
+  if (res.headersSent) return;
+  res.writeHead(status, headers).end(body);
+}
