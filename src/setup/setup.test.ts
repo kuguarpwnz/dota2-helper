@@ -1,0 +1,259 @@
+import { after, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { appDataDir, GSI_CONFIG_FILE } from './gsi-config.ts';
+import type { Host } from './host.ts';
+import { checkLaunchOptions } from './launch-options.ts';
+import { describeSetup, runSetup, type SetupStatus } from './setup.ts';
+import { parseVdf, vdfGet } from './vdf.ts';
+
+const tempDirs: string[] = [];
+
+after(() => {
+  for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function tempDir(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dota2-helper-test-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function writeFile(filePath: string, text: string): void {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, text);
+}
+
+function fakeHost(homeDir: string, overrides: Partial<Host> = {}): Host {
+  return { platform: 'darwin', homeDir, env: {}, readWindowsSteamPath: () => undefined, ...overrides };
+}
+
+const vdfString = (value: string) => `"${value.replaceAll('\\', '\\\\')}"`;
+
+function writeLibraryFolders(steamRoot: string, libraries: string[]): void {
+  const entries = libraries.map((library, i) => `"${i}" { "path" ${vdfString(library)} "apps" { } }`);
+  writeFile(path.join(steamRoot, 'steamapps', 'libraryfolders.vdf'), `"libraryfolders" { ${entries.join(' ')} }`);
+}
+
+function dotaGameDir(library: string): string {
+  return path.join(library, 'steamapps', 'common', 'dota 2 beta', 'game', 'dota');
+}
+
+function installDota(library: string): string {
+  writeFile(path.join(library, 'steamapps', 'appmanifest_570.acf'), '"AppState" { "appid" "570" }');
+  fs.mkdirSync(dotaGameDir(library), { recursive: true });
+  return path.join(dotaGameDir(library), 'cfg', 'gamestate_integration');
+}
+
+function writeAccount(steamRoot: string, accountId: string, dota: { launchOptions?: string } | undefined): void {
+  const dotaEntry = dota === undefined ? '' : `"570" { ${dota.launchOptions === undefined ? '' : `"LaunchOptions" ${vdfString(dota.launchOptions)}`} }`;
+  writeFile(
+    path.join(steamRoot, 'userdata', accountId, 'config', 'localconfig.vdf'),
+    `"UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "Apps" { "440" { } ${dotaEntry} } } } } }`,
+  );
+}
+
+function writeLoginUsers(steamRoot: string, mostRecentSteamId: string, otherSteamId: string): void {
+  writeFile(
+    path.join(steamRoot, 'config', 'loginusers.vdf'),
+    `"users" { "${otherSteamId}" { "MostRecent" "0" } "${mostRecentSteamId}" { "MostRecent" "1" } }`,
+  );
+}
+
+function macSteamRoot(home: string): string {
+  return path.join(home, 'Library', 'Application Support', 'Steam');
+}
+
+function macWithDota(launchOptions: string): { home: string; host: Host; gsiDir: string } {
+  const home = tempDir();
+  const steamRoot = macSteamRoot(home);
+  writeLibraryFolders(steamRoot, [steamRoot]);
+  const gsiDir = installDota(steamRoot);
+  writeAccount(steamRoot, '1001', { launchOptions });
+  return { home, host: fakeHost(home), gsiDir };
+}
+
+function listTree(root: string): string[] {
+  return fs.readdirSync(root, { recursive: true, encoding: 'utf8' }).sort();
+}
+
+function assertFound(status: SetupStatus, gsiDir: string): asserts status is Extract<SetupStatus, { kind: 'ready' | 'launch-option-missing' }> {
+  assert.ok(status.kind === 'ready' || status.kind === 'launch-option-missing', `unexpected status ${status.kind}`);
+  assert.equal(status.dota.gsiDir, gsiDir);
+  assert.equal(status.configPath, path.join(gsiDir, GSI_CONFIG_FILE));
+  assert.ok(fs.existsSync(status.configPath));
+}
+
+describe('runSetup', () => {
+  test('finds Dota in a second macOS library listed in libraryfolders.vdf and writes the config', () => {
+    const home = tempDir();
+    const secondLibrary = tempDir();
+    const steamRoot = macSteamRoot(home);
+    writeLibraryFolders(steamRoot, [steamRoot, secondLibrary]);
+    const gsiDir = installDota(secondLibrary);
+    const host = fakeHost(home);
+
+    const status = runSetup(host);
+
+    assertFound(status, gsiDir);
+    assert.equal(status.dota.libraryPath, secondLibrary);
+    const config = parseVdf(fs.readFileSync(status.configPath, 'utf8'));
+    const token = fs.readFileSync(path.join(appDataDir(host), 'gsi-token'), 'utf8');
+    assert.equal(vdfGet(config, 'dota2-helper', 'uri'), 'http://127.0.0.1:38240/');
+    assert.equal(vdfGet(config, 'dota2-helper', 'auth', 'token'), token);
+    assert.match(token, /^[0-9a-f]{48}$/);
+  });
+
+  test('finds a Linux Flatpak Steam install', () => {
+    const home = tempDir();
+    const steamRoot = path.join(home, '.var', 'app', 'com.valvesoftware.Steam', '.local', 'share', 'Steam');
+    const gsiDir = installDota(steamRoot);
+    const host = fakeHost(home, { platform: 'linux' });
+
+    const status = runSetup(host);
+
+    assertFound(status, gsiDir);
+    assert.ok(fs.existsSync(path.join(home, '.config', 'dota2-helper', 'gsi-token')));
+  });
+
+  test('finds Steam on win32 through the registry path and Program Files (x86)', () => {
+    const registrySteam = tempDir();
+    const otherDrive = tempDir();
+    writeLibraryFolders(registrySteam, [registrySteam, otherDrive]);
+    const registryGsiDir = installDota(otherDrive);
+    const programFiles = tempDir();
+    const programFilesGsiDir = installDota(path.join(programFiles, 'Steam'));
+    const appData = tempDir();
+    const env = { 'ProgramFiles(x86)': programFiles, APPDATA: appData };
+
+    const viaRegistry = runSetup(
+      fakeHost(tempDir(), { platform: 'win32', env, readWindowsSteamPath: () => registrySteam.replaceAll('\\', '/') }),
+    );
+    const viaProgramFiles = runSetup(fakeHost(tempDir(), { platform: 'win32', env }));
+
+    assertFound(viaRegistry, registryGsiDir);
+    assert.equal(viaRegistry.dota.steamRoot, registrySteam);
+    assertFound(viaProgramFiles, programFilesGsiDir);
+    assert.ok(fs.existsSync(path.join(appData, 'dota2-helper', 'gsi-token')));
+  });
+
+  test('reports dota-not-installed and writes nothing when Steam has no Dota', () => {
+    const home = tempDir();
+    const steamRoot = macSteamRoot(home);
+    writeLibraryFolders(steamRoot, [steamRoot]);
+    const host = fakeHost(home);
+    const before = listTree(home);
+
+    const status = runSetup(host);
+
+    assert.deepEqual(status, { kind: 'dota-not-installed', steamRoots: [steamRoot] });
+    assert.equal(fs.existsSync(appDataDir(host)), false);
+    assert.deepEqual(listTree(home), before);
+  });
+
+  test('skips a library whose manifest exists but whose game folder is missing', () => {
+    const home = tempDir();
+    const steamRoot = macSteamRoot(home);
+    writeFile(path.join(steamRoot, 'steamapps', 'appmanifest_570.acf'), '"AppState" { }');
+
+    assert.equal(runSetup(fakeHost(home)).kind, 'dota-not-installed');
+  });
+
+  test('reports steam-not-found with the folders it searched', () => {
+    const home = tempDir();
+
+    const status = runSetup(fakeHost(home));
+
+    assert.deepEqual(status, { kind: 'steam-not-found', searched: [macSteamRoot(home)] });
+    assert.ok(describeSetup(status).some((line) => line.includes(macSteamRoot(home))));
+  });
+
+  test('running twice keeps the token and config bytes and reports no change', () => {
+    const { host } = macWithDota('-gamestateintegration');
+    const tokenPath = path.join(appDataDir(host), 'gsi-token');
+
+    const first = runSetup(host);
+    assert.equal(first.kind, 'ready');
+    const firstToken = fs.readFileSync(tokenPath, 'utf8');
+    const firstConfig = fs.readFileSync(first.configPath);
+
+    const second = runSetup(host);
+    assert.equal(second.kind, 'ready');
+
+    assert.equal(first.configChanged, true);
+    assert.equal(second.configChanged, false);
+    assert.equal(fs.readFileSync(tokenPath, 'utf8'), firstToken);
+    assert.deepEqual(fs.readFileSync(second.configPath), firstConfig);
+  });
+
+  test('rewrites a config file whose content differs', () => {
+    const { host, gsiDir } = macWithDota('-gamestateintegration');
+    writeFile(path.join(gsiDir, GSI_CONFIG_FILE), '"old" { }');
+
+    const status = runSetup(host);
+
+    assert.equal(status.kind, 'ready');
+    assert.equal(status.configChanged, true);
+    assert.notEqual(fs.readFileSync(status.configPath, 'utf8'), '"old" { }');
+  });
+
+  test('reports config-write-failed when the gsi folder cannot be created', () => {
+    const home = tempDir();
+    const steamRoot = macSteamRoot(home);
+    installDota(steamRoot);
+    writeFile(path.join(dotaGameDir(steamRoot), 'cfg'), 'not a folder');
+
+    const status = runSetup(fakeHost(home));
+
+    assert.equal(status.kind, 'config-write-failed');
+    assert.ok(status.reason.length > 0);
+  });
+
+  test('adds a restart line only when the config changed', () => {
+    const { host } = macWithDota('-novid');
+    const restart = (lines: string[]) => lines.some((line) => line.includes('restart'));
+
+    const first = runSetup(host);
+    const second = runSetup(host);
+
+    assert.equal(first.kind, 'launch-option-missing');
+    assert.equal(restart(describeSetup(first)), true);
+    assert.equal(restart(describeSetup(second)), false);
+    assert.ok(describeSetup(second).some((line) => line.includes('-gamestateintegration')));
+  });
+});
+
+describe('launch options', () => {
+  test('existing options plus the flag is ready, other options only is missing', () => {
+    assert.equal(runSetup(macWithDota('-novid -gamestateintegration +fps_max 144').host).kind, 'ready');
+    assert.equal(runSetup(macWithDota('-novid -gamestateintegrationx -console').host).kind, 'launch-option-missing');
+  });
+
+  test('checks only the most recent user from loginusers.vdf', () => {
+    const steamRoot = tempDir();
+    writeAccount(steamRoot, '39734273', { launchOptions: '-gamestateintegration' });
+    writeAccount(steamRoot, '1', { launchOptions: '-novid' });
+
+    writeLoginUsers(steamRoot, '76561198000000001', '76561197960265729');
+    assert.deepEqual(checkLaunchOptions(steamRoot), [{ accountId: '39734273', hasGsiFlag: true }]);
+
+    writeLoginUsers(steamRoot, '76561197960265729', '76561198000000001');
+    assert.deepEqual(checkLaunchOptions(steamRoot), [{ accountId: '1', hasGsiFlag: false }]);
+  });
+
+  test('without loginusers.vdf, checks every account that has a Dota entry', () => {
+    const steamRoot = tempDir();
+    writeAccount(steamRoot, '1', { launchOptions: '-gamestateintegration' });
+    writeAccount(steamRoot, '2', {});
+    writeAccount(steamRoot, '3', undefined);
+
+    const checks = checkLaunchOptions(steamRoot).sort((a, b) => a.accountId.localeCompare(b.accountId));
+
+    assert.deepEqual(checks, [
+      { accountId: '1', hasGsiFlag: true },
+      { accountId: '2', hasGsiFlag: false },
+    ]);
+  });
+});
