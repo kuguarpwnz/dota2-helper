@@ -23,6 +23,8 @@ Scan the QR code with your phone's camera. It is in the terminal, and on the PC'
 
 On Windows, the first start can show a firewall prompt for Node.js. Click Allow for private networks, or the phone cannot open the page.
 
+On Android, Chrome may ask to connect to nearby devices and show `ERR_LOCAL_NETWORK_PERMISSION_MISSING`. Tap Continue, then Allow, then reload the page. If you denied it before, open Android Settings, then Apps, Chrome, Permissions, and set Nearby devices to Allow.
+
 The link holds the PC's network address. If the PC gets a new address, for example on another Wi-Fi, scan the new QR code.
 
 ## Record and replay a match

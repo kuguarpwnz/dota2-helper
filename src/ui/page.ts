@@ -14,7 +14,8 @@ function connectPanel(phone: PageContent['phone']): string {
   }
   return `<p>Scan this code with your phone. It must be on the same Wi-Fi as this PC.</p>
 <div class="qr">${phone.qrSvg}</div>
-<p class="url">${escapeHtml(phone.url)}</p>`;
+<p class="url">${escapeHtml(phone.url)}</p>
+<p>On Android, Chrome may ask to connect to nearby devices. Tap Continue, then Allow, then reload the page.</p>`;
 }
 
 export function renderPage({ setupLines, phone }: PageContent): string {
