@@ -35,6 +35,7 @@ function fakeHost(homeDir: string, overrides: Partial<Host> = {}): Host {
     readWindowsSteamPath: () => undefined,
     openUrl: () => undefined,
     networkInterfaces: () => ({}),
+    fetchJson: () => Promise.reject(new Error('offline')),
     ...overrides,
   };
 }

@@ -8,7 +8,10 @@ export type Host = {
   readWindowsSteamPath: () => string | undefined;
   openUrl: (url: string) => void;
   networkInterfaces: () => NodeJS.Dict<os.NetworkInterfaceInfo[]>;
+  fetchJson: (url: string) => Promise<unknown>;
 };
+
+const FETCH_TIMEOUT_MS = 5000;
 
 export function realHost(): Host {
   return {
@@ -18,7 +21,14 @@ export function realHost(): Host {
     readWindowsSteamPath,
     openUrl,
     networkInterfaces: os.networkInterfaces,
+    fetchJson,
   };
+}
+
+async function fetchJson(url: string): Promise<unknown> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`${url} answered ${response.status}.`);
+  return response.json();
 }
 
 function readWindowsSteamPath(): string | undefined {
