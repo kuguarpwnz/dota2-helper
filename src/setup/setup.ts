@@ -26,7 +26,10 @@ export function runSetup(host: Host, gsiRateSeconds = DEFAULT_GSI_RATE_SECONDS):
   }
 
   const checks = checkLaunchOptions(dota.steamRoot);
-  const ready = checks.length > 0 && checks.every((check) => check.hasGsiFlag);
+  // Usually there is exactly one relevant account. When Steam's own account files don't say
+  // which one is active, a PC that has ever had more than one Steam login keeps every account's
+  // folder; requiring all of them to have the flag would fail for the real one over a stale account.
+  const ready = checks.some((check) => check.hasGsiFlag);
   return { kind: ready ? 'ready' : 'launch-option-missing', dota, configPath: config.path, configChanged: config.changed };
 }
 

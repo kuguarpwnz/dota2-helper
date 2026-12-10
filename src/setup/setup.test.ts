@@ -8,6 +8,7 @@ import { GSI_CONFIG_FILE, GSI_RATE_ENV, parseGsiRate } from './gsi-config.ts';
 import type { Host } from './host.ts';
 import { checkLaunchOptions } from './launch-options.ts';
 import { describeSetup, runSetup, type SetupStatus } from './setup.ts';
+import { findSteamRoots } from './steam.ts';
 import { parseVdf, vdfGet } from './vdf.ts';
 
 const tempDirs: string[] = [];
@@ -70,6 +71,18 @@ function writeLoginUsers(steamRoot: string, mostRecentSteamId: string, otherStea
   writeFile(
     path.join(steamRoot, 'config', 'loginusers.vdf'),
     `"users" { "${otherSteamId}" { "MostRecent" "0" } "${mostRecentSteamId}" { "MostRecent" "1" } }`,
+  );
+}
+
+function writeLoginUserNames(steamRoot: string, accounts: Record<string, string>): void {
+  const entries = Object.entries(accounts).map(([steamId, accountName]) => `"${steamId}" { "AccountName" ${vdfString(accountName)} }`);
+  writeFile(path.join(steamRoot, 'config', 'loginusers.vdf'), `"users" { ${entries.join(' ')} }`);
+}
+
+function writeAutoLoginUser(steamRoot: string, accountName: string): void {
+  writeFile(
+    path.join(steamRoot, 'config', 'config.vdf'),
+    `"InstallConfigStore" { "Software" { "Valve" { "Steam" { "AutoLoginUser" ${vdfString(accountName)} } } } }`,
   );
 }
 
@@ -148,6 +161,19 @@ describe('runSetup', () => {
     assert.equal(viaRegistry.dota.steamRoot, registrySteam);
     assertFound(viaProgramFiles, programFilesGsiDir);
     assert.ok(fs.existsSync(path.join(appData, 'dota2-helper', 'gsi-token')));
+  });
+
+  test('on win32, treats registry and Program Files paths that differ only by case as one root', () => {
+    const programFiles = tempDir();
+    const steamRoot = path.join(programFiles, 'Steam');
+    fs.mkdirSync(steamRoot, { recursive: true });
+    const host = fakeHost(tempDir(), {
+      platform: 'win32',
+      env: { 'ProgramFiles(x86)': programFiles },
+      readWindowsSteamPath: () => steamRoot.toUpperCase(),
+    });
+
+    assert.equal(findSteamRoots(host).length, 1);
   });
 
   test('reports dota-not-installed and writes nothing when Steam has no Dota', () => {
@@ -279,6 +305,31 @@ describe('launch options', () => {
       { accountId: '1', hasGsiFlag: true },
       { accountId: '2', hasGsiFlag: false },
     ]);
+  });
+
+  test('without a MostRecent flag, falls back to the AutoLoginUser account', () => {
+    const steamRoot = tempDir();
+    writeAccount(steamRoot, '39734273', { launchOptions: '-gamestateintegration' });
+    writeAccount(steamRoot, '1', { launchOptions: '-novid' });
+    writeLoginUserNames(steamRoot, { '76561198000000001': 'MainAccount', '76561197960265729': 'oldaccount' });
+    writeAutoLoginUser(steamRoot, 'mainaccount');
+
+    assert.deepEqual(checkLaunchOptions(steamRoot), [{ accountId: '39734273', hasGsiFlag: true }]);
+  });
+
+  test('is ready when any account with a Dota entry has the flag and the active one cannot be identified', () => {
+    const home = tempDir();
+    const steamRoot = macSteamRoot(home);
+    writeLibraryFolders(steamRoot, [steamRoot]);
+    const gsiDir = installDota(steamRoot);
+    writeAccount(steamRoot, '116279350', { launchOptions: '-novid' });
+    writeAccount(steamRoot, '198650310', { launchOptions: '-high -map dota -nohltv -novid -nojoy -novr -gamestateintegration' });
+    writeAccount(steamRoot, '253476912', undefined);
+
+    const status = runSetup(fakeHost(home));
+
+    assertFound(status, gsiDir);
+    assert.equal(status.kind, 'ready');
   });
 });
 
