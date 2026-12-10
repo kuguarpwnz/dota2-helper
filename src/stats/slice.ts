@@ -6,10 +6,10 @@ export type ClockWindow = { from: number | undefined; to: number | undefined };
 
 export type ItemPurchaseRow = { item: string; window: ClockWindow; count: number; wins: number | undefined };
 
+// id and label name the data for logs and credits in reasons. Algorithms pick slices by what they cover, never by these.
 export type StatsSlice = {
   id: string;
   label: string;
-  provider: string;
   heroId: number;
   patch: string;
   fetchedAt: number;

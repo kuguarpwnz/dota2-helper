@@ -25,8 +25,8 @@ describe('toSlices', () => {
 
     for (const slice of [timings, popularity]) {
       assert.deepEqual(
-        { provider: slice.provider, heroId: slice.heroId, patch: slice.patch, fetchedAt: slice.fetchedAt, position: slice.position, bracket: slice.bracket },
-        { provider: 'opendota', heroId: 1, patch: '7.42', fetchedAt: 1000, position: undefined, bracket: undefined },
+        { heroId: slice.heroId, patch: slice.patch, fetchedAt: slice.fetchedAt, position: slice.position, bracket: slice.bracket },
+        { heroId: 1, patch: '7.42', fetchedAt: 1000, position: undefined, bracket: undefined },
       );
     }
     assert.deepEqual([timings.label, popularity.label], ['OpenDota item timings', 'OpenDota item popularity']);

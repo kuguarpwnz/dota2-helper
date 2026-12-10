@@ -55,10 +55,10 @@ describe('opendota.load', () => {
     assert.equal(again.fetched, false);
     assert.deepEqual(again.slices, first.slices);
     assert.deepEqual(
-      first.slices.map(({ id, provider, heroId, patch, fetchedAt, rows }) => ({ id, provider, heroId, patch, fetchedAt, rows: rows.length })),
+      first.slices.map(({ id, heroId, patch, fetchedAt, rows }) => ({ id, heroId, patch, fetchedAt, rows: rows.length })),
       [
-        { id: 'opendota/item-timings', provider: 'opendota', heroId: 1, patch: '7.42', fetchedAt: now, rows: 5 },
-        { id: 'opendota/item-popularity', provider: 'opendota', heroId: 1, patch: '7.42', fetchedAt: now, rows: 16 },
+        { id: 'opendota/item-timings', heroId: 1, patch: '7.42', fetchedAt: now, rows: 5 },
+        { id: 'opendota/item-popularity', heroId: 1, patch: '7.42', fetchedAt: now, rows: 16 },
       ],
     );
     assert.deepEqual(fetched.sort(), [popularityUrl(1), timingsUrl(1)].sort());

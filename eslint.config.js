@@ -24,7 +24,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/advisors/**/*.ts'],
+    files: ['src/algorithms/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -32,7 +32,7 @@ export default defineConfig(
           patterns: [
             {
               group: ['**/providers', '**/providers/**'],
-              message: 'Advisors read only the shared slices in src/stats/, never a provider.',
+              message: 'Algorithms read only the shared slices in src/stats/, never a provider.',
             },
           ],
         },
@@ -47,8 +47,8 @@ export default defineConfig(
         {
           patterns: [
             {
-              group: ['**/advisors', '**/advisors/**'],
-              message: 'Providers hand slices to the stats store and never know about advisors.',
+              group: ['**/algorithms', '**/algorithms/**'],
+              message: 'Providers hand slices to the stats store and never know about algorithms.',
             },
           ],
         },

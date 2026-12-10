@@ -22,7 +22,7 @@ function timingWindow(time: number): ClockWindow {
 
 export function toSlices(answers: OpenDotaAnswers): StatsSlice[] {
   const { heroId, patch, fetchedAt } = answers;
-  const common = { provider: 'opendota', heroId, patch, fetchedAt, position: undefined, bracket: undefined };
+  const common = { heroId, patch, fetchedAt, position: undefined, bracket: undefined };
   return [
     {
       ...common,
