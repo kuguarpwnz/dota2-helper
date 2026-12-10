@@ -8,6 +8,8 @@
   },
   "scripts": {
     "start": "node src/main.ts",
+    "dev": "node src/main.ts --record",
+    "replay": "node src/replay.ts",
     "typecheck": "tsc",
     "lint": "eslint .",
     "test": "node --test"
