@@ -155,7 +155,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - A provider lives in `src/providers/<name>/`. It downloads and caches its own answers, and its adapter turns them into the shared format. Adding a provider means one new folder and one line in the provider registry.
 - The shared format describes item purchases on one hero as a slice.
   - A slice holds the hero, the patch, a label for crediting the data in reasons, and the download time. It does not name its provider.
-  - It also holds the position and rank bracket it covers. Either is empty when the provider does not split by it.
+  - It also holds the position and the rank groups it covers. Either is empty when the provider does not split by it.
   - Each row holds an item, a game-clock window with a start and an end, a game count, and a win count. The win count is empty when the provider has none.
 - Each adapter maps its provider's time format into windows.
   - OpenDota's purchase timings come in buckets that end at 7:30, 10:00, 12:00, 15:00, 20:00, 25:00, and 30:00, so the 15:00 row becomes the window from 12:00 to 15:00. The counts fall from one bucket to the next, so the buckets are not running totals.
@@ -174,12 +174,12 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - [x] Download item statistics from STRATZ with `itemStartingPurchase`, `itemFullPurchase`, and `itemBootPurchase`, filtered by hero, position, and rank bracket. Each row has an item, a time, a match count, and a win count. Fetch a hero the first time you play it, and cache the result per hero, position, bracket, and patch.
 - [ ] Send `User-Agent: STRATZ_API` with every STRATZ request, because Cloudflare blocks requests without it.
 - [ ] When there is no STRATZ token, fall back to OpenDota. Its item popularity has purchase counts per game phase from the hero's 100 most recent parsed matches, and its item timings have win rates for items that cost 1,400 gold or more. Neither has positions.
-- [x] Use the Divine and Immortal bracket for every player, so the app copies the builds of the best players. A hero and position with fewer than 1,000 Divine–Immortal games in the week uses all ranks, and its slice label says so. The app looks up no rank, so the account ID stays on the PC. Appendix A has the measurements behind this choice.
+- [x] Use the Divine and Immortal bracket for every player, so the app copies the builds of the best players. When a hero and position has fewer than 300 Divine–Immortal games in the week, the app adds the next rank group down, Legend–Ancient and then Crusader–Archon, until there are 300 games, and uses all ranks as the last step. The slice label names the range, such as "Legend–Immortal". Witch Doctor mid had 78 Divine–Immortal games and a different build, while 684 games from Divine to Legend gave the same build as all ranks. The app looks up no rank, so the account ID stays on the PC. Appendix A has the measurements behind this choice.
 - [ ] Bundle a small data snapshot in the repository, so the app works offline and the tests never call the network.
 
 **You see.**
 
-- [ ] The settings page shows the current patch, the rank group in use for your hero, Divine–Immortal or all ranks, and the time of the last data download.
+- [ ] The settings page shows the current patch, the rank groups in use for your hero, such as Divine–Immortal or Legend–Immortal, and the time of the last data download.
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 

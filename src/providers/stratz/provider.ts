@@ -21,9 +21,16 @@ export const ITEM_PURCHASES_QUERY = `query ItemPurchases($heroId: Short!, $posit
 
 export const REJECTED_SAVED_TOKEN = 'STRATZ rejected the saved token. Paste a new one in the settings.';
 
-// The app copies the builds of the best players. A hero and position with fewer games than this in a week uses every rank instead.
-export const PREFERRED_BRACKET: Bracket = 'divine-immortal';
-export const MIN_BRACKET_MATCHES = 1000;
+// The app copies the builds of the best players. When a hero and position has too few Divine–Immortal games in the week,
+// it adds the next rank group down until there are enough. Witch Doctor mid had 78 Divine–Immortal games and a noisy build,
+// while 684 games from Divine to Legend gave the same build as all ranks.
+export const RANK_STEPS: (Bracket[] | undefined)[] = [
+  ['divine-immortal'],
+  ['divine-immortal', 'legend-ancient'],
+  ['divine-immortal', 'legend-ancient', 'crusader-archon'],
+  undefined,
+];
+export const MIN_MATCHES = 300;
 
 const BRACKET_IDS: Record<Bracket, string> = {
   'herald-guardian': 'HERALD_GUARDIAN',
@@ -35,12 +42,12 @@ const BRACKET_IDS: Record<Bracket, string> = {
 type Saved = { fetchedAt: number; answer: unknown };
 type Loaded = { purchases: ItemPurchase[]; fetchedAt: number; fetched: boolean; refreshError?: string };
 
-const queryBody = ({ heroId, position }: StatsRequest, bracket: Bracket | undefined) => ({
+const queryBody = ({ heroId, position }: StatsRequest, brackets: Bracket[] | undefined) => ({
   query: ITEM_PURCHASES_QUERY,
   variables: {
     heroId,
     positionIds: position === undefined ? null : [`POSITION_${position}`],
-    bracketBasicIds: bracket === undefined ? null : [BRACKET_IDS[bracket]],
+    bracketBasicIds: brackets === undefined ? null : brackets.map((bracket) => BRACKET_IDS[bracket]),
   },
 });
 
@@ -78,9 +85,9 @@ async function download(context: ProviderContext, token: string, body: unknown):
   return { fetchedAt: context.now, answer: reply.json };
 }
 
-async function loadAnswer(context: ProviderContext, token: string, request: StatsRequest, bracket: Bracket | undefined): Promise<Loaded | { error: string }> {
+async function loadAnswer(context: ProviderContext, token: string, request: StatsRequest, brackets: Bracket[] | undefined): Promise<Loaded | { error: string }> {
   const position = request.position === undefined ? 'any' : `position-${request.position}`;
-  const file = `${request.heroId}-${position}-${bracket ?? 'all-ranks'}.json`;
+  const file = `${request.heroId}-${position}-${brackets?.join('+') ?? 'all-ranks'}.json`;
   const cachePath = path.join(context.dir, 'item-stats', 'stratz', request.patch, file);
   const cached = readCache(cachePath);
   const fromCache = cached === undefined ? undefined : parse(context, cached);
@@ -88,7 +95,7 @@ async function loadAnswer(context: ProviderContext, token: string, request: Stat
   if (saved !== undefined && context.now - saved.fetchedAt < context.refreshAfterMs) return { ...saved, fetched: false };
   const failed = (error: string) => (saved === undefined ? { error } : { ...saved, fetched: false, refreshError: error });
 
-  const downloaded = await download(context, token, queryBody(request, bracket));
+  const downloaded = await download(context, token, queryBody(request, brackets));
   if ('error' in downloaded) return failed(downloaded.error);
   const parsed = parse(context, downloaded);
   if ('error' in parsed) return failed(parsed.error);
@@ -100,15 +107,17 @@ async function loadAnswer(context: ProviderContext, token: string, request: Stat
 async function load(request: StatsRequest, context: ProviderContext): Promise<ProviderResult> {
   const token = readStratzToken(context.dir);
   if (token === undefined) return { slices: [], fetched: false };
-  const preferred = await loadAnswer(context, token, request, PREFERRED_BRACKET);
-  if ('error' in preferred) return preferred;
-  const thin = sampleSize(preferred.purchases) < MIN_BRACKET_MATCHES;
-  const used = thin ? await loadAnswer(context, token, request, undefined) : preferred;
-  if ('error' in used) return used;
-  const { heroId, patch, position } = request;
-  const slices = toSlices({ heroId, patch, position, bracket: thin ? undefined : PREFERRED_BRACKET, fetchedAt: used.fetchedAt, purchases: used.purchases });
-  const refreshError = used.refreshError ?? preferred.refreshError;
-  return { slices, fetched: preferred.fetched || used.fetched, ...(refreshError === undefined ? {} : { refreshError }) };
+  let fetched = false;
+  for (const brackets of RANK_STEPS) {
+    const loaded = await loadAnswer(context, token, request, brackets);
+    if ('error' in loaded) return loaded;
+    fetched ||= loaded.fetched;
+    if (brackets !== undefined && sampleSize(loaded.purchases) < MIN_MATCHES) continue;
+    const { heroId, patch, position } = request;
+    const slices = toSlices({ heroId, patch, position, brackets, fetchedAt: loaded.fetchedAt, purchases: loaded.purchases });
+    return { slices, fetched, ...(loaded.refreshError === undefined ? {} : { refreshError: loaded.refreshError }) };
+  }
+  throw new Error('RANK_STEPS must end with every rank.');
 }
 
 function readCache(cachePath: string): Saved | undefined {

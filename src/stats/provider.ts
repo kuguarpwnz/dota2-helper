@@ -1,8 +1,8 @@
 import type { Item } from '../data/items.ts';
 import type { Position } from '../match-setup/match-setup.ts';
-import type { Bracket, StatsSlice } from './slice.ts';
+import type { StatsSlice } from './slice.ts';
 
-export type StatsRequest = { heroId: number; patch: string; position?: Position; bracket?: Bracket };
+export type StatsRequest = { heroId: number; patch: string; position?: Position };
 
 export type ProviderContext = {
   dir: string;

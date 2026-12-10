@@ -7,16 +7,22 @@ export type StratzAnswers = {
   patch: string;
   fetchedAt: number;
   position: Position | undefined;
-  bracket: Bracket | undefined;
+  brackets: Bracket[] | undefined;
   purchases: ItemPurchase[];
 };
 
-const BRACKET_LABELS: Record<Bracket, string> = {
-  'herald-guardian': 'Herald–Guardian',
-  'crusader-archon': 'Crusader–Archon',
-  'legend-ancient': 'Legend–Ancient',
-  'divine-immortal': 'Divine–Immortal',
+const LOWEST_MEDAL: Record<Bracket, string> = {
+  'herald-guardian': 'Herald',
+  'crusader-archon': 'Crusader',
+  'legend-ancient': 'Legend',
+  'divine-immortal': 'Divine',
 };
+
+// Rank groups always widen down from Divine–Immortal, so the lowest group names the range, such as "Legend–Immortal".
+function rankLabel(brackets: Bracket[] | undefined): string {
+  const lowest = brackets?.at(-1);
+  return lowest === undefined ? 'all ranks' : `${LOWEST_MEDAL[lowest]}–Immortal`;
+}
 
 function windowOf({ kind, minute }: ItemPurchase): ClockWindow {
   if (kind === 'starting') return { from: undefined, to: 0 };
@@ -25,16 +31,16 @@ function windowOf({ kind, minute }: ItemPurchase): ClockWindow {
   return { from: minute * 60, to: (minute + 1) * 60 };
 }
 
-export function toSlices({ heroId, patch, fetchedAt, position, bracket, purchases }: StratzAnswers): StatsSlice[] {
+export function toSlices({ heroId, patch, fetchedAt, position, brackets, purchases }: StratzAnswers): StatsSlice[] {
   return [
     {
       id: 'stratz/item-purchases',
-      label: `STRATZ item purchases, ${bracket === undefined ? 'all ranks' : BRACKET_LABELS[bracket]}`,
+      label: `STRATZ item purchases, ${rankLabel(brackets)}`,
       heroId,
       patch,
       fetchedAt,
       position,
-      bracket,
+      brackets,
       counts: 'matches',
       population: undefined,
       rows: purchases.map((purchase) => ({ item: purchase.item, window: windowOf(purchase), count: purchase.matches, wins: purchase.wins })),

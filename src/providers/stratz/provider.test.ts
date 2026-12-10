@@ -8,7 +8,7 @@ import { parseItems } from '../../data/items.ts';
 import { saveStratzToken, STRATZ_URL } from '../../data/stratz.ts';
 import type { ProviderContext } from '../../stats/provider.ts';
 import { ANTI_MAGE_CARRY } from './fixture.ts';
-import { ITEM_PURCHASES_QUERY, MIN_BRACKET_MATCHES, REJECTED_SAVED_TOKEN, sampleSize, stratz } from './provider.ts';
+import { ITEM_PURCHASES_QUERY, MIN_MATCHES, REJECTED_SAVED_TOKEN, sampleSize, stratz } from './provider.ts';
 import { parseItemPurchases } from './parse.ts';
 
 const TOKEN = 'test-token-not-real-0123456789';
@@ -112,34 +112,55 @@ describe('stratz.load', () => {
     });
   });
 
-  test('with fewer than 1,000 Divine–Immortal games it uses every rank and says so in the label', async () => {
+  const scaled = (factor: number) =>
+    JSON.parse(JSON.stringify(ANTI_MAGE_CARRY, (key, value: unknown) => (key === 'matchCount' || key === 'winCount' ? Math.floor((value as number) * factor) : value))) as unknown;
+  const groupsOf = (body: unknown) => (body as { variables: { bracketBasicIds: string[] | null } }).variables.bracketBasicIds;
+
+  async function widen(enoughFrom: number) {
     const dir = tempDir();
     const posts: Post[] = [];
-    const scale = (factor: number) => JSON.parse(JSON.stringify(ANTI_MAGE_CARRY, (key, value: unknown) => (key === 'matchCount' || key === 'winCount' ? Math.floor((value as number) * factor) : value))) as unknown;
-    const thin = scale(0.01);
-    const answers = (body: unknown) => ((body as { variables: { bracketBasicIds: unknown } }).variables.bracketBasicIds === null ? ANTI_MAGE_CARRY : thin);
-    const reply: ProviderContext['postJson'] = (url, body, headers) => (posts.push({ url, body, headers }), Promise.resolve({ status: 200, json: answers(body) }));
-
+    const thin = scaled(0.001);
+    const reply: ProviderContext['postJson'] = (url, body, headers) => {
+      posts.push({ url, body, headers });
+      const groups = groupsOf(body)?.length ?? 4;
+      return Promise.resolve({ status: 200, json: groups >= enoughFrom ? ANTI_MAGE_CARRY : thin });
+    };
     const first = await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, { ...context(dir, posts, OK), postJson: reply });
     const again = await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, { ...context(dir, posts, OK), postJson: reply, now: now + 1000 });
-
     assert.ok('slices' in first && 'slices' in again);
-    assert.deepEqual(
-      posts.map((post) => (post.body as { variables: { bracketBasicIds: unknown } }).variables.bracketBasicIds),
-      [['DIVINE_IMMORTAL'], null],
-    );
-    assert.equal(first.slices[0].bracket, undefined);
-    assert.equal(first.slices[0].label, 'STRATZ item purchases, all ranks');
-    assert.deepEqual(again.slices, first.slices);
+    assert.deepEqual(again.slices, first.slices, 'the second load reads every saved step without asking STRATZ');
     const parsed = parseItemPurchases(thin, parseItems(FIXTURE_ITEMS));
-    assert.ok('purchases' in parsed && sampleSize(parsed.purchases) < MIN_BRACKET_MATCHES);
+    assert.ok('purchases' in parsed && sampleSize(parsed.purchases) < MIN_MATCHES);
+    return { slice: first.slices[0], asked: posts.map((post) => groupsOf(post.body)), files: fs.readdirSync(path.join(dir, 'item-stats', 'stratz', '7.42')) };
+  }
+
+  test('with too few Divine–Immortal games it adds the next rank group down until there are enough', async () => {
+    const { slice, asked, files } = await widen(3);
+
+    assert.deepEqual(asked, [['DIVINE_IMMORTAL'], ['DIVINE_IMMORTAL', 'LEGEND_ANCIENT'], ['DIVINE_IMMORTAL', 'LEGEND_ANCIENT', 'CRUSADER_ARCHON']]);
+    assert.deepEqual(slice.brackets, ['divine-immortal', 'legend-ancient', 'crusader-archon']);
+    assert.equal(slice.label, 'STRATZ item purchases, Crusader–Immortal');
+    assert.deepEqual(files.toSorted(), [
+      '1-position-1-divine-immortal+legend-ancient+crusader-archon.json',
+      '1-position-1-divine-immortal+legend-ancient.json',
+      '1-position-1-divine-immortal.json',
+    ]);
+  });
+
+  test('when every rank group is thin it uses all ranks', async () => {
+    const { slice, asked } = await widen(4);
+
+    assert.equal(asked.length, 4);
+    assert.equal(asked[3], null);
+    assert.equal(slice.brackets, undefined);
+    assert.equal(slice.label, 'STRATZ item purchases, all ranks');
   });
 
   test('enough Divine–Immortal games keep the Divine–Immortal answer', async () => {
     const result = await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, context(tempDir(), [], OK));
 
     assert.ok('slices' in result);
-    assert.equal(result.slices[0].bracket, 'divine-immortal');
+    assert.deepEqual(result.slices[0].brackets, ['divine-immortal']);
     assert.equal(result.slices[0].label, 'STRATZ item purchases, Divine–Immortal');
   });
 });
