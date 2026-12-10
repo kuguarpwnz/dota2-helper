@@ -8,7 +8,7 @@ import path from 'node:path';
 import { startApp, type App } from './app.ts';
 import { HEROES_URL, type Hero } from './data/heroes.ts';
 import { ITEMS_URL, type Item } from './data/items.ts';
-import type { TokenCheck } from './data/stratz.ts';
+import { REJECTED_TOKEN, type TokenCheck } from './data/stratz.ts';
 import type { MatchState } from './gsi/match.ts';
 import type { MatchSetup, SetupAction } from './match-setup/match-setup.ts';
 import { replayRecording } from './gsi/replay.ts';
@@ -584,18 +584,27 @@ describe('STRATZ token', () => {
     assert.deepEqual((await restarted.next()).stratz, { saved: true });
   });
 
-  test('a token STRATZ rejects is not saved and the old token stays', async () => {
+  test('a token STRATZ rejects gets a one-time message and changes neither the saved token nor the status', async () => {
     const { app, host, uiKey } = await start({ postJson: stratzAccepting(OLD_TOKEN) });
     const cookie = await cookieFor(app.uiPort, uiKey);
+    const statusNow = async () => {
+      const stream = await openEvents(app.uiPort, cookie);
+      cleanups.push(() => stream.close());
+      return (await stream.next()).stratz;
+    };
 
-    const firstTry = tokenReply(await postToken(app.uiPort, cookie, { token: NEW_TOKEN }));
-    assert.deepEqual([firstTry.saved, firstTry.check, savedToken(host)], [false, 'rejected', undefined]);
+    const firstTry = await postToken(app.uiPort, cookie, { token: NEW_TOKEN });
+    assert.deepEqual([firstTry.status, JSON.parse(firstTry.body)], [422, { error: REJECTED_TOKEN }]);
+    assert.equal(savedToken(host), undefined);
+    assert.deepEqual(await statusNow(), { saved: false });
+
     tokenReply(await postToken(app.uiPort, cookie, { token: OLD_TOKEN }));
+    const rejected = await postToken(app.uiPort, cookie, { token: NEW_TOKEN });
 
-    const rejected = tokenReply(await postToken(app.uiPort, cookie, { token: NEW_TOKEN }));
-
-    assert.deepEqual([rejected.saved, rejected.check], [true, 'rejected']);
+    assert.equal(rejected.status, 422);
     assert.equal(savedToken(host), OLD_TOKEN);
+    const status = await statusNow();
+    assert.deepEqual([status.saved, status.check], [true, 'works']);
   });
 
   test('a token checked while STRATZ is unreachable is saved and says so', async () => {

@@ -4,7 +4,8 @@ import { isJsonObject } from '../gsi/snapshot.ts';
 import type { Host } from '../setup/host.ts';
 
 export type TokenCheck = 'works' | 'rejected' | 'unreachable';
-export type StratzStatus = { saved: boolean; check: TokenCheck | undefined; checkedAt: number | undefined };
+export type StratzStatus = { saved: boolean; check: Exclude<TokenCheck, 'rejected'> | undefined; checkedAt: number | undefined };
+export const REJECTED_TOKEN = 'STRATZ rejected this token, so it was not saved. Copy it again from the API page.';
 
 export const STRATZ_URL = 'https://api.stratz.com/graphql';
 export const STRATZ_USER_AGENT = 'STRATZ_API';

@@ -53,7 +53,7 @@ export async function startUiServer(options: {
   items: Item[];
   current: () => CurrentState;
   changeSetup: (action: SetupAction) => { setup: MatchSetup } | { error: string };
-  setStratzToken: (token: string | undefined) => Promise<StratzStatus>;
+  setStratzToken: (token: string | undefined) => Promise<{ stratz: StratzStatus } | { error: string }>;
 }): Promise<UiServer> {
   const key = Buffer.from(options.key);
   const heroesJson = JSON.stringify(options.heroes);
@@ -105,9 +105,10 @@ export async function startUiServer(options: {
       token = parseStratzToken(isJsonObject(raw) ? raw.token : undefined);
       if (token === undefined) return sendJson(res, 400, { error: BAD_TOKEN });
     }
-    const stratz = await options.setStratzToken(token);
+    const result = await options.setStratzToken(token);
+    if ('error' in result) return sendJson(res, 422, result);
     broadcast();
-    sendJson(res, 200, { stratz });
+    sendJson(res, 200, result);
   }
 
   const server = http.createServer((req, res) => {

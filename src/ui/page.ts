@@ -454,7 +454,9 @@ function buildStratz() {
   const openApi = element('li', '', 'Open the ');
   openApi.append(link('https://stratz.com/api', 'API page'), ' and copy your token.');
   const steps = element('ol');
-  steps.append(element('li', '', 'Sign in at stratz.com with Steam.'), openApi, element('li', '', 'Paste it below and press Save.'));
+  const signIn = element('li', '', 'Sign in at ');
+  signIn.append(link('https://stratz.com', 'stratz.com'), ' with Steam.');
+  steps.append(signIn, openApi, element('li', '', 'Paste it below and press Save.'));
   const input = element('input');
   input.id = 'stratz-input';
   input.type = 'password';
@@ -473,6 +475,7 @@ function buildStratz() {
   const view = { status, error, input, save, remove };
   form.onsubmit = (event) => {
     event.preventDefault();
+    if (input.value.trim() === '') return showStratzError(view, 'Paste your token first.');
     sendStratz(view, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: input.value }) });
   };
   remove.onclick = () => sendStratz(view, { method: 'DELETE' });
@@ -480,7 +483,6 @@ function buildStratz() {
 }
 
 function stratzLine(stratz) {
-  if (stratz.check === 'rejected') return 'STRATZ rejected this token. Copy it again from stratz.com/api.';
   if (!stratz.saved) return 'No token yet. The app uses OpenDota stats.';
   if (stratz.check === 'works') {
     const time = new Date(stratz.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -495,6 +497,11 @@ function renderStratz(view, stratz) {
   view.remove.hidden = !stratz.saved;
 }
 
+function showStratzError(view, text) {
+  view.error.textContent = text;
+  view.error.hidden = false;
+}
+
 async function sendStratz(view, init) {
   view.error.hidden = true;
   view.save.disabled = true;
@@ -507,12 +514,10 @@ async function sendStratz(view, init) {
       view.input.value = '';
       renderStratz(view, body.stratz);
     } else {
-      view.error.textContent = body.error ?? 'The app refused that change.';
-      view.error.hidden = false;
+      showStratzError(view, body.error ?? 'The app refused that change.');
     }
   } catch {
-    view.error.textContent = 'Could not reach the app.';
-    view.error.hidden = false;
+    showStratzError(view, 'Could not reach the app.');
   } finally {
     view.save.disabled = false;
     view.remove.disabled = false;

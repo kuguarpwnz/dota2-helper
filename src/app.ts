@@ -8,7 +8,7 @@ import QRCode from 'qrcode';
 import packageJson from '../package.json' with { type: 'json' };
 import { loadHeroes } from './data/heroes.ts';
 import { loadItems } from './data/items.ts';
-import { checkStratzToken, readStratzToken, removeStratzToken, saveStratzToken, type StratzStatus } from './data/stratz.ts';
+import { checkStratzToken, readStratzToken, REJECTED_TOKEN, removeStratzToken, saveStratzToken, type StratzStatus } from './data/stratz.ts';
 import { DEBUG_PAGE, DEBUG_PAGE_CSP } from './debug-page.ts';
 import { advanceMatch, INITIAL_MATCH, type MatchEvent } from './gsi/match.ts';
 import { createRecorder } from './gsi/recorder.ts';
@@ -79,12 +79,13 @@ export async function startApp(options: {
       if (next === undefined) {
         removeStratzToken(dataDir);
         stratz = { saved: false, check: undefined, checkedAt: undefined };
-        return stratz;
+        return { stratz };
       }
       const check = await checkStratzToken(host.postJson, next);
-      if (check !== 'rejected') saveStratzToken(dataDir, next);
-      stratz = { saved: check !== 'rejected' || stratz.saved, check, checkedAt: Date.now() };
-      return stratz;
+      if (check === 'rejected') return { error: REJECTED_TOKEN };
+      saveStratzToken(dataDir, next);
+      stratz = { saved: true, check, checkedAt: Date.now() };
+      return { stratz };
     },
   });
   let recorder: ReturnType<typeof createRecorder> | undefined;
