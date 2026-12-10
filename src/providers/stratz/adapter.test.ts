@@ -26,12 +26,12 @@ describe('toSlices', () => {
     assert.equal(fixtureSlice(undefined).position, undefined);
   });
 
-  test('starting items end at 0:00, a full item covers its minute, and boots cover the whole game', () => {
+  test('starting items end at 0:00, a full item covers its minute, and boots sit in their average minute', () => {
     const rows = fixtureSlice(1).rows;
     const row = (item: string, from?: number) => rows.find((r) => r.item === item && (from === undefined || r.window.from === from));
 
     assert.deepEqual(row('quelling_blade'), { item: 'quelling_blade', window: { from: undefined, to: 0 }, count: 68301, wins: 31896 });
     assert.deepEqual(row('bfury', 14 * 60), { item: 'bfury', window: { from: 840, to: 900 }, count: 13502, wins: 7007 });
-    assert.deepEqual(row('power_treads'), { item: 'power_treads', window: { from: undefined, to: undefined }, count: 73251, wins: 34264 });
+    assert.deepEqual(row('power_treads'), { item: 'power_treads', window: { from: 480, to: 540 }, count: 73251, wins: 34264 });
   });
 });

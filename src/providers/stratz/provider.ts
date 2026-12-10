@@ -15,7 +15,7 @@ export const ITEM_PURCHASES_QUERY = `query ItemPurchases($heroId: Short!, $posit
   heroStats {
     itemStartingPurchase(heroId: $heroId, positionIds: $positionIds, bracketBasicIds: $bracketBasicIds) { ${ROW} wasGiven }
     itemFullPurchase(heroId: $heroId, positionIds: $positionIds, bracketBasicIds: $bracketBasicIds, matchLimit: 0) { ${ROW} time }
-    itemBootPurchase(heroId: $heroId, positionIds: $positionIds, bracketBasicIds: $bracketBasicIds) { ${ROW} }
+    itemBootPurchase(heroId: $heroId, positionIds: $positionIds, bracketBasicIds: $bracketBasicIds) { ${ROW} timeAverage }
   }
 }`;
 

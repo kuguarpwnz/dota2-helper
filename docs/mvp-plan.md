@@ -160,7 +160,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - Each adapter maps its provider's time format into windows.
   - OpenDota's purchase timings come in buckets that end at 7:30, 10:00, 12:00, 15:00, 20:00, 25:00, and 30:00, so the 15:00 row becomes the window from 12:00 to 15:00. The counts fall from one bucket to the next, so the buckets are not running totals.
   - OpenDota's popularity phases become each phase's clock range. Its source code (`svc/util/queries.ts` in odota/core) counts the purchases in the hero's 100 most recent parsed matches. Start is up to 0:00 for items costing 600 or less. Early is 0:00 to 10:00 for items costing 500 or more. Mid is 10:00 to 25:00 for items costing 1,000 or more. Late is from 25:00 for items costing 2,000 or more. Popularity has no win counts.
-  - STRATZ's `itemFullPurchase` has one row per item and game minute. The app reads the row for minute 14 as the window from 14:00 to 15:00. `itemBootPurchase` has no minute rows. Its `time` is the total purchase time in seconds over its matches, and `timeAverage` is the mean. `itemStartingPurchase` has no time, so it covers the window up to 0:00.
+  - STRATZ's `itemFullPurchase` has one row per item and game minute. The app reads the row for minute 14 as the window from 14:00 to 15:00. `itemBootPurchase` has no minute rows. Its `time` is the total purchase time in seconds over its matches, and `timeAverage` is the mean. The app puts each boots row in the minute of that mean, so Power Treads take their place in the build order. `itemStartingPurchase` has no time, so it covers the window up to 0:00.
 - The system only loads slices and hands every slice for your hero to every algorithm. It never interprets windows. Algorithms never know which provider a slice came from. They choose slices by what each one covers, such as preferring a slice for your position and rank and falling back to one for all positions, and they read windows in their own way. Swapping or adding a provider changes no algorithm.
 - A lint rule stops files in `src/algorithms/` from importing `src/providers/`, and stops the reverse.
 
@@ -191,6 +191,8 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - [ ] With your real STRATZ token, download data for one hero and position. Compare three items with the same hero page on the STRATZ website and write down the numbers.
 
 ## Suggest items from rules and statistics (M5)
+
+A first prototype runs ahead of the runner. `src/algorithms/build-order.ts` shows the next three build items on the phone, with ownership and gold, and the app calls it directly on every update. The runner, counters, and "Popular now" come later and take it over.
 
 **Depends on.** M2 and M4. M3 shows the result.
 
@@ -229,9 +231,9 @@ Each decision has a default. The plan assumes the default until you say otherwis
 **Build.**
 
 - [ ] Write the algorithm input and output types, the registry, and the runner. The runner runs each algorithm on its own, merges updates that arrive during a run, honors each algorithm's gap and time limit, and aborts late runs.
-- [ ] Shared helper, ownership. Skip items you own or have built into a bigger item, and count the components you hold toward an item's cost.
-- [ ] Shared helper, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
-- [ ] Shared helper, build order. List the build items of your hero and position in order, and return the first one you do not own.
+- [x] Shared helper, ownership. Skip items you own or have built into a bigger item, and count the components you hold toward an item's cost.
+- [x] Shared helper, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
+- [x] Shared helper, build order. List the build items of your hero and position in order, and return the first one you do not own.
 - [ ] Algorithm 1, "Popular now," is the baseline. It ranks the items players of your hero buy around the current minute and skips what you own. Every other algorithm must beat it.
 - [ ] Algorithm 2, "Stats and counters," follows three rules and uses the shared helpers.
   - [ ] Rule 1, the build order. Put the next build item first and the build items after it next, in order. The clock does not move a build item.
@@ -240,7 +242,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - [ ] Build the hero threat table for every hero by hand. A script that guesses threats from OpenDota ability text gives a first draft, and the reference tool's list (MIT licensed) covers about 60 heroes. Review every row, because the script draft is wrong for some heroes. It missed Riki and tagged Enchantress as an illusion hero.
 - [ ] Add `npm run compare -- <recording>`, a developer tool. It replays a recorded match through every algorithm and prints their suggestions side by side, once per game minute. A change to an algorithm then shows exactly what it changed, without playing a match.
 - [ ] The phone shows every enabled algorithm as its own short list under its name. All algorithms are enabled by default, and a switch on the phone turns each one off or on. The choice is saved like the match setup.
-- [ ] Under the suggestions, show a footer that credits the data sources in use, with links, for example "Data from STRATZ and OpenDota". The free STRATZ token terms ask for a link back.
+- [x] Under the suggestions, show a footer that credits the data sources in use, with links, for example "Data from STRATZ and OpenDota". The free STRATZ token terms ask for a link back.
 
 **You see.**
 
@@ -263,10 +265,10 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - [ ] Table tests for "Stats and counters" run one scenario each.
   - [ ] Sven against Phantom Assassin lists an evasion counter that Sven players buy, such as Monkey King Bar.
   - [ ] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
-  - [ ] A component you hold lowers the gold still needed for its parent item.
+  - [x] A component you hold lowers the gold still needed for its parent item.
   - [ ] With no STRATZ token, both algorithms still return suggestions from OpenDota data, and "Stats and counters" still applies the counter rules.
-  - [ ] Anti-Mage carry at minute 25 without Battle Fury lists Battle Fury first.
-  - [ ] Anti-Mage carry with Battle Fury and Yasha lists Manta Style first.
+  - [x] Anti-Mage carry at minute 25 without Battle Fury lists Battle Fury first.
+  - [x] Anti-Mage carry with Battle Fury and Yasha lists Manta Style first.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 

@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import QRCode from 'qrcode';
 import packageJson from '../package.json' with { type: 'json' };
+import { suggestBuild } from './algorithms/build-order.ts';
 import { loadHeroes } from './data/heroes.ts';
 import { loadItems } from './data/items.ts';
 import { loadPatch } from './data/patch.ts';
@@ -79,10 +80,32 @@ export async function startApp(options: {
   let match = INITIAL_MATCH;
   let stratz: StratzStatus = { saved: readStratzToken(dataDir) !== undefined, check: undefined, checkedAt: undefined };
   let pageHtml = '';
+  // Items seen in your slots this match, so selling an early item does not bring it back as a suggestion.
+  let seen = { matchId: undefined as string | undefined, items: new Set<string>() };
+
+  const heldItems = (snapshot: GsiSnapshot | undefined) => {
+    const slots = snapshot?.items;
+    const names = slots === undefined ? [] : [...slots.inventory, ...slots.backpack, ...slots.stash];
+    return names.filter((name): name is string => name !== null);
+  };
+  const currentBuild = () => {
+    const snapshot = match.snapshot;
+    const heroId = snapshot?.hero?.id;
+    if (heroId === undefined || stats === undefined) return undefined;
+    const consumed = [snapshot?.hero?.hasScepter === true ? 'ultimate_scepter' : [], snapshot?.hero?.hasShard === true ? 'aghanims_shard' : []].flat();
+    return suggestBuild({
+      slices: stats.slices(heroId),
+      position: matchSetup.myPosition ?? undefined,
+      items,
+      held: heldItems(snapshot),
+      seen: [...seen.items, ...consumed],
+      gold: snapshot?.gold,
+    });
+  };
 
   const requestStats = () => {
     const heroId = match.snapshot?.hero?.id;
-    if (heroId !== undefined && heroIds.has(heroId)) void stats?.request(heroId, matchSetup.myPosition ?? undefined);
+    if (heroId !== undefined && heroIds.has(heroId)) void stats?.request(heroId, matchSetup.myPosition ?? undefined).then(() => ui.publish());
   };
   const changeMatchSetup = (next: MatchSetup) => {
     if (next === matchSetup) return;
@@ -97,7 +120,7 @@ export async function startApp(options: {
     page: () => pageHtml,
     heroes,
     items,
-    current: () => ({ match, setup: matchSetup, stratz }),
+    current: () => ({ match, setup: matchSetup, stratz, build: currentBuild() }),
     changeSetup: (action) => {
       const result = applySetupAction(matchSetup, action, { heroIds, myHeroId: match.snapshot?.hero?.id });
       if ('setup' in result) changeMatchSetup(result.setup);
@@ -143,6 +166,8 @@ export async function startApp(options: {
     recorder?.record(raw);
     const next = advanceMatch(match, snapshot, Date.now());
     match = next.state;
+    if (seen.matchId !== match.matchId) seen = { matchId: match.matchId, items: new Set() };
+    for (const name of heldItems(match.snapshot)) seen.items.add(name);
     for (const event of next.events) {
       log(describeEvent(event));
       if (event.kind === 'match-started') {

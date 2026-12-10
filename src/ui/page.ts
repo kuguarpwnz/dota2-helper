@@ -116,6 +116,14 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
   .small-slots .slot { width: 42px; height: 31px; }
   #backpack .slot { opacity: 0.55; }
   #connect { display: none; }
+  #build-list { list-style: none; margin: 0; padding: 0; }
+  .build-item { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 0 0.6rem; align-items: center; padding: 0.4rem 0; border-top: 1px solid #2a2e35; }
+  .build-item:first-child { border-top: 0; }
+  .build-item img { grid-row: span 3; width: 60px; height: 44px; object-fit: cover; border-radius: 4px; background: #121417; }
+  .build-item .name { font-weight: 600; }
+  .build-item .gold { font-size: 0.875rem; }
+  .build-item .gold.ready { color: #5fd38d; }
+  .build-note { margin: 0.5rem 0 0; font-size: 0.8125rem; }
   [hidden] { display: none !important; }
   h3 { font-size: 0.875rem; margin: 0.75rem 0 0.375rem; color: #9aa4b1; font-weight: 600; }
   button { font: inherit; color: inherit; background: #2a2e35; border: 1px solid #3a3f47; border-radius: 6px; padding: 0.4rem 0.6rem; cursor: pointer; }
@@ -145,8 +153,8 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
     #setup:not(.needed) { display: none; }
   }
   @media (min-width: 900px) {
-    main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; gap: 0 1rem; align-items: start; }
-    #side { grid-row: 1 / span 3; grid-column: 2; }
+    main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr; gap: 0 1rem; align-items: start; }
+    #side { grid-row: 1 / span 4; grid-column: 2; }
     #connect { display: block; }
   }
 </style>
@@ -157,6 +165,13 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
   <div class="header-end"><span id="badge">Waiting for Dota 2</span><button id="open-settings" type="button" aria-label="Settings" title="Settings">${GEAR_ICON}</button></div>
 </header>
 <main>
+  <section id="build">
+    <h2>Next items</h2>
+    <p id="build-empty" class="muted" hidden></p>
+    <ol id="build-list"></ol>
+    <p id="build-source" class="build-note muted" hidden></p>
+    <p id="build-credit" class="build-note muted"></p>
+  </section>
   <section>
     <h2>Live</h2>
     <div id="hero-line" class="hero-line" hidden>
@@ -249,6 +264,10 @@ const addEnemy = document.getElementById('add-enemy');
 const search = document.getElementById('hero-search');
 const heroGrid = document.getElementById('hero-grid');
 const stratzSection = document.getElementById('stratz');
+const buildEmpty = document.getElementById('build-empty');
+const buildList = document.getElementById('build-list');
+const buildSource = document.getElementById('build-source');
+const buildCredit = document.getElementById('build-credit');
 
 let latest;
 let heroes;
@@ -488,6 +507,41 @@ function link(href, text) {
   return anchor;
 }
 
+function goldLine(step) {
+  if (step.buyNow === true) return 'Buy now, ' + number(step.goldNeeded) + ' gold';
+  const missing = number(step.goldNeeded) + ' gold to go';
+  if (step.buyNow === undefined || step.affordablePart === undefined) return missing;
+  return missing + '. You can buy ' + itemInfo(step.affordablePart).displayName + ' now';
+}
+
+function buildRow(step) {
+  const row = element('li', 'build-item');
+  const icon = element('img');
+  setIcon(icon, step.item);
+  const share = 'In ' + Math.round(step.share * 100) + '% of games';
+  const when = step.minute === undefined ? '' : ', usually at minute ' + step.minute;
+  const gold = element('span', 'gold' + (step.buyNow === true ? ' ready' : ''), goldLine(step));
+  row.append(icon, element('span', 'name', itemInfo(step.item).displayName), element('span', 'muted', share + when), gold);
+  return row;
+}
+
+function renderBuild(build, snapshot, stratz) {
+  const empty = !snapshot?.hero
+    ? 'Pick a hero in Dota 2 to see what to buy next.'
+    : !build
+      ? 'Loading item stats for your hero.'
+      : build.suggestions.length === 0
+        ? 'You own every item of the usual build.'
+        : undefined;
+  buildEmpty.hidden = empty === undefined;
+  buildEmpty.textContent = empty ?? '';
+  buildList.replaceChildren(...(build?.suggestions ?? []).map(buildRow));
+  buildSource.hidden = !build;
+  buildSource.textContent = build ? 'Build from ' + build.source + '.' : '';
+  const sources = stratz.saved ? [['https://stratz.com', 'STRATZ'], ['https://www.opendota.com', 'OpenDota']] : [['https://www.opendota.com', 'OpenDota']];
+  buildCredit.replaceChildren('Data from ', ...sources.flatMap(([href, text], i) => (i === 0 ? [link(href, text)] : [' and ', link(href, text)])), '.');
+}
+
 function buildStratz() {
   const status = element('p');
   status.id = 'stratz-status';
@@ -628,6 +682,7 @@ function render(state) {
     return [dt, dd];
   }));
   renderItems(s.items, s.hero);
+  renderBuild(state.build, match.snapshot, state.stratz);
   renderSetup(state);
   renderStratz(stratzView, state.stratz);
   if (!heroesRequested) {
