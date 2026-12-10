@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { once } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { BuildSuggestions } from '../algorithms/build-order.ts';
 import type { Hero } from '../data/heroes.ts';
 import type { Item } from '../data/items.ts';
 import { parseStratzToken, type StratzStatus } from '../data/stratz.ts';
@@ -11,7 +12,8 @@ import { parseSetupAction, type MatchSetup, type SetupAction } from '../match-se
 import { readBody } from '../read-body.ts';
 import { PAGE_CSP } from './page.ts';
 
-type CurrentState = { match: MatchState; setup: MatchSetup; stratz: StratzStatus };
+// The build is undefined until your hero and its item stats are known.
+export type CurrentState = { match: MatchState; setup: MatchSetup; stratz: StratzStatus; build: BuildSuggestions | undefined };
 export type PageState = CurrentState & { serverTime: number };
 export type UiServer = { port: number; publish(): void; close(): Promise<void> };
 

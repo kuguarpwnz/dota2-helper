@@ -3,7 +3,7 @@ import { isJsonObject } from '../../gsi/snapshot.ts';
 
 export type PurchaseKind = 'starting' | 'full' | 'boots';
 
-// minute is the game minute of a full item's purchase. Starting items and boots have none.
+// minute is the game minute of a full item's purchase, or the average minute of a boots purchase. Starting items have none.
 export type ItemPurchase = { kind: PurchaseKind; item: string; minute: number | undefined; matches: number; wins: number };
 
 const LISTS: { kind: PurchaseKind; key: string }[] = [
@@ -14,13 +14,16 @@ const LISTS: { kind: PurchaseKind; key: string }[] = [
 
 const toCount = (value: unknown) => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined);
 
+const averageMinute = (seconds: unknown) =>
+  typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0 ? Math.floor(seconds / 60) : undefined;
+
 function readRow(row: unknown, kind: PurchaseKind) {
   if (!isJsonObject(row)) return undefined;
   const itemId = toCount(row.itemId);
   const instance = toCount(row.instance);
   const matches = toCount(row.matchCount);
   const wins = toCount(row.winCount);
-  const minute = kind === 'full' ? toCount(row.time) : undefined;
+  const minute = kind === 'full' ? toCount(row.time) : kind === 'boots' ? averageMinute(row.timeAverage) : undefined;
   const wasGiven = row.wasGiven ?? false;
   if (itemId === undefined || instance === undefined || matches === undefined || wins === undefined || wins > matches) return undefined;
   if ((kind === 'full' && minute === undefined) || typeof wasGiven !== 'boolean') return undefined;

@@ -16,14 +16,14 @@ function purchases(): ItemPurchase[] {
 const withHeroStats = (heroStats: Record<string, unknown>) => ({ data: { heroStats: { ...ANTI_MAGE_CARRY.data.heroStats, ...heroStats } } });
 
 describe('parseItemPurchases', () => {
-  test('reads starting items, full items by minute, and boots from the real answer', () => {
+  test('reads starting items, full items by minute, and boots by average minute from the real answer', () => {
     const all = purchases();
     const find = (kind: string, item: string, minute?: number) =>
       all.filter((purchase) => purchase.kind === kind && purchase.item === item && purchase.minute === minute);
 
     assert.deepEqual(find('starting', 'quelling_blade'), [{ kind: 'starting', item: 'quelling_blade', minute: undefined, matches: 68301, wins: 31896 }]);
     assert.deepEqual(find('full', 'bfury', 14), [{ kind: 'full', item: 'bfury', minute: 14, matches: 13502, wins: 7007 }]);
-    assert.deepEqual(find('boots', 'power_treads'), [{ kind: 'boots', item: 'power_treads', minute: undefined, matches: 73251, wins: 34264 }]);
+    assert.deepEqual(find('boots', 'power_treads', 8), [{ kind: 'boots', item: 'power_treads', minute: 8, matches: 73251, wins: 34264 }]);
   });
 
   test('keeps only the first copy the player bought, so no item appears twice at the same time', () => {

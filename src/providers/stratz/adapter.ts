@@ -26,7 +26,7 @@ function rankLabel(brackets: Bracket[] | undefined): string {
 
 function windowOf({ kind, minute }: ItemPurchase): ClockWindow {
   if (kind === 'starting') return { from: undefined, to: 0 };
-  // STRATZ gives boots only an average purchase time, so a boots row covers the whole game.
+  // STRATZ gives boots only an average purchase time, so a boots row sits in its average minute, or covers the whole game without one.
   if (minute === undefined) return { from: undefined, to: undefined };
   return { from: minute * 60, to: (minute + 1) * 60 };
 }
