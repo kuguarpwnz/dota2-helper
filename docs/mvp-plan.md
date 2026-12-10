@@ -307,7 +307,7 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 
 **The STRATZ item queries take hero, position, and bracket.** Read in code from open-source projects, one dated November 2026. `itemFullPurchase` takes `heroId`, `week`, `bracketBasicIds`, `positionIds`, `minTime`, and `maxTime`, and returns `itemId`, `time`, `matchCount`, and `winCount`. Positions are `POSITION_1` to `POSITION_5`. Unproven until you have a token.
 
-**OpenDota has item costs and recipes but no position data.** Measured. The item constants hold 522 items with cost, components, and category. Of the built items, 87 cost their components plus a recipe, and 36 cost exactly their components. Item popularity is counts only, from pro matches. Item timings have win rates without positions, and small samples, such as 12 games for one item at one time.
+**OpenDota has item costs and recipes but no position data.** Measured. The item constants hold 522 items with cost, components, and category. Of the built items, 87 cost their components plus a recipe, and 36 cost exactly their components. Item popularity is counts only, from the hero's 100 most recent parsed matches. Item timings have win rates without positions, and small samples, such as 12 games for one item at one time.
 
 **OpenDota allows 60 calls a minute and 3,000 a day without a key.** Measured from the response headers. One explorer query counts as 10 calls.
 
