@@ -15,6 +15,16 @@ npm start
 
 While the app runs, open http://127.0.0.1:38240/debug to see the game state it reads from Dota.
 
+## Open it on your phone
+
+When the app starts, it opens its page in your PC's browser and prints a link and a QR code in the terminal. Your phone must be on the same Wi-Fi as the PC.
+
+Scan the QR code with your phone's camera. It is in the terminal, and on the PC's page when the browser window is wide. The phone stays signed in after that, even when you restart the app.
+
+On Windows, the first start can show a firewall prompt for Node.js. Click Allow for private networks, or the phone cannot open the page.
+
+The link holds the PC's network address. If the PC gets a new address, for example on another Wi-Fi, scan the new QR code.
+
 ## Record and replay a match
 
 Start the app in dev mode to record every game state post from Dota:

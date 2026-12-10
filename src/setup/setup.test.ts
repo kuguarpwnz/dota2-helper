@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { appDataDir, GSI_CONFIG_FILE } from './gsi-config.ts';
+import { appDataDir } from './app-data.ts';
+import { GSI_CONFIG_FILE } from './gsi-config.ts';
 import type { Host } from './host.ts';
 import { checkLaunchOptions } from './launch-options.ts';
 import { describeSetup, runSetup, type SetupStatus } from './setup.ts';
@@ -27,7 +28,15 @@ function writeFile(filePath: string, text: string): void {
 }
 
 function fakeHost(homeDir: string, overrides: Partial<Host> = {}): Host {
-  return { platform: 'darwin', homeDir, env: {}, readWindowsSteamPath: () => undefined, ...overrides };
+  return {
+    platform: 'darwin',
+    homeDir,
+    env: {},
+    readWindowsSteamPath: () => undefined,
+    openUrl: () => undefined,
+    networkInterfaces: () => ({}),
+    ...overrides,
+  };
 }
 
 const vdfString = (value: string) => `"${value.replaceAll('\\', '\\\\')}"`;

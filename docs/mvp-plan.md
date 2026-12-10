@@ -126,7 +126,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 - [ ] Serve one web page from the app. Open it in the PC's browser at startup and print a QR code in the terminal.
 - [ ] Listen on the local network with a long random token in the page address. The QR code carries the token, so the phone needs no typing. Requests without the token get no data.
-- [ ] Push every state change to all open pages over a WebSocket.
+- [ ] Push every state change to all open pages over Server-Sent Events.
 - [ ] Build three screens.
   - [ ] Setup status, from M1.
   - [ ] Match setup, with your position and the five enemy heroes. Each enemy has a position picker. If the M4 data shows a hero's most played position, the picker starts there.
