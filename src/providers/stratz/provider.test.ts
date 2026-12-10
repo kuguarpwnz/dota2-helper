@@ -8,7 +8,8 @@ import { parseItems } from '../../data/items.ts';
 import { saveStratzToken, STRATZ_URL } from '../../data/stratz.ts';
 import type { ProviderContext } from '../../stats/provider.ts';
 import { ANTI_MAGE_CARRY } from './fixture.ts';
-import { ITEM_PURCHASES_QUERY, REJECTED_SAVED_TOKEN, stratz } from './provider.ts';
+import { ITEM_PURCHASES_QUERY, MIN_BRACKET_MATCHES, REJECTED_SAVED_TOKEN, sampleSize, stratz } from './provider.ts';
+import { parseItemPurchases } from './parse.ts';
 
 const TOKEN = 'test-token-not-real-0123456789';
 const now = 1_800_000_000_000;
@@ -52,7 +53,7 @@ describe('stratz.load', () => {
     assert.equal(posts.length, 0);
   });
 
-  test('asks once for the hero and position with the token, then reads the saved answer', async () => {
+  test('asks once for the hero and position in Divine–Immortal with the token, then reads the saved answer', async () => {
     const dir = tempDir();
     const posts: Post[] = [];
 
@@ -66,12 +67,12 @@ describe('stratz.load', () => {
     assert.deepEqual(posts, [
       {
         url: STRATZ_URL,
-        body: { query: ITEM_PURCHASES_QUERY, variables: { heroId: 1, positionIds: ['POSITION_1'] } },
+        body: { query: ITEM_PURCHASES_QUERY, variables: { heroId: 1, positionIds: ['POSITION_1'], bracketBasicIds: ['DIVINE_IMMORTAL'] } },
         headers: { authorization: `Bearer ${TOKEN}`, 'user-agent': 'STRATZ_API' },
       },
     ]);
     const saved = fs.readdirSync(path.join(dir, 'item-stats', 'stratz', '7.42'));
-    assert.deepEqual(saved, ['1-position-1.json']);
+    assert.deepEqual(saved, ['1-position-1-divine-immortal.json']);
     assert.ok(!fs.readFileSync(path.join(dir, 'item-stats', 'stratz', '7.42', saved[0]), 'utf8').includes(TOKEN));
   });
 
@@ -83,8 +84,8 @@ describe('stratz.load', () => {
 
     assert.ok('slices' in result);
     assert.equal(result.slices[0].position, undefined);
-    assert.deepEqual((posts[0].body as { variables: unknown }).variables, { heroId: 1, positionIds: null });
-    assert.deepEqual(fs.readdirSync(path.join(dir, 'item-stats', 'stratz', '7.42')), ['1-any.json']);
+    assert.deepEqual((posts[0].body as { variables: unknown }).variables, { heroId: 1, positionIds: null, bracketBasicIds: ['DIVINE_IMMORTAL'] });
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'item-stats', 'stratz', '7.42')), ['1-any-divine-immortal.json']);
   });
 
   test('a failed refresh keeps the saved answer and says why', async () => {
@@ -109,5 +110,36 @@ describe('stratz.load', () => {
     assert.deepEqual(await load({ status: 200, json: { data: {} } }), {
       error: 'STRATZ answered in an unexpected shape: data.heroStats is missing or not an object.',
     });
+  });
+
+  test('with fewer than 1,000 Divine–Immortal games it uses every rank and says so in the label', async () => {
+    const dir = tempDir();
+    const posts: Post[] = [];
+    const scale = (factor: number) => JSON.parse(JSON.stringify(ANTI_MAGE_CARRY, (key, value: unknown) => (key === 'matchCount' || key === 'winCount' ? Math.floor((value as number) * factor) : value))) as unknown;
+    const thin = scale(0.01);
+    const answers = (body: unknown) => ((body as { variables: { bracketBasicIds: unknown } }).variables.bracketBasicIds === null ? ANTI_MAGE_CARRY : thin);
+    const reply: ProviderContext['postJson'] = (url, body, headers) => (posts.push({ url, body, headers }), Promise.resolve({ status: 200, json: answers(body) }));
+
+    const first = await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, { ...context(dir, posts, OK), postJson: reply });
+    const again = await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, { ...context(dir, posts, OK), postJson: reply, now: now + 1000 });
+
+    assert.ok('slices' in first && 'slices' in again);
+    assert.deepEqual(
+      posts.map((post) => (post.body as { variables: { bracketBasicIds: unknown } }).variables.bracketBasicIds),
+      [['DIVINE_IMMORTAL'], null],
+    );
+    assert.equal(first.slices[0].bracket, undefined);
+    assert.equal(first.slices[0].label, 'STRATZ item purchases, all ranks');
+    assert.deepEqual(again.slices, first.slices);
+    const parsed = parseItemPurchases(thin, parseItems(FIXTURE_ITEMS));
+    assert.ok('purchases' in parsed && sampleSize(parsed.purchases) < MIN_BRACKET_MATCHES);
+  });
+
+  test('enough Divine–Immortal games keep the Divine–Immortal answer', async () => {
+    const result = await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, context(tempDir(), [], OK));
+
+    assert.ok('slices' in result);
+    assert.equal(result.slices[0].bracket, 'divine-immortal');
+    assert.equal(result.slices[0].label, 'STRATZ item purchases, Divine–Immortal');
   });
 });
