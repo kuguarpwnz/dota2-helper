@@ -1,0 +1,13 @@
+# The queries behind the saved STRATZ answers in this folder, run on 2026-12-10 for week 2970.
+
+# item-full-purchase-hero-1-position-1-legend-ancient.json
+{ heroStats { itemFullPurchase(heroId: 1, positionIds: [POSITION_1], bracketBasicIds: [LEGEND_ANCIENT]) { heroId week bracketBasicIds position itemId instance time matchCount winCount } } }
+
+# item-full-purchase-hero-1-position-1-all-ranks.json
+{ heroStats { itemFullPurchase(heroId: 1, positionIds: [POSITION_1]) { heroId week bracketBasicIds position itemId instance time matchCount winCount } } }
+
+# item-starting-purchase-hero-1-position-1-legend-ancient.json
+{ heroStats { itemStartingPurchase(heroId: 1, positionIds: [POSITION_1], bracketBasicIds: [LEGEND_ANCIENT]) { heroId week bracketBasicIds position itemId instance wasGiven matchCount winCount } } }
+
+# item-boot-purchase-hero-1-position-1-legend-ancient.json
+{ heroStats { itemBootPurchase(heroId: 1, positionIds: [POSITION_1], bracketBasicIds: [LEGEND_ANCIENT]) { heroId week bracketBasicIds position itemId instance time timeAverage matchCount winCount } } }
