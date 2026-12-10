@@ -7,6 +7,8 @@ export type ItemSlots = {
   neutral: string | null;
 };
 
+export type Score = { kills: number; deaths: number; assists: number; lastHits: number; denies: number };
+
 export type GsiSnapshot = {
   phase: Phase | undefined;
   matchId: string | undefined;
@@ -17,6 +19,7 @@ export type GsiSnapshot = {
   gold: number | undefined;
   netWorth: number | undefined;
   gpm: number | undefined;
+  score: Score | undefined;
   items: ItemSlots | undefined;
 };
 
@@ -60,6 +63,7 @@ export function parseGsiPost(body: unknown): GsiSnapshot {
     gold: asNumber(player?.gold),
     netWorth: asNumber(player?.net_worth),
     gpm: asNumber(player?.gpm),
+    score: parseScore(player),
     items: parseItems(asObject(body.items)),
   };
 }
@@ -68,6 +72,18 @@ function phaseOf(gameState: unknown): Phase | undefined {
   return typeof gameState === 'string' && Object.hasOwn(PHASE_BY_GAME_STATE, gameState)
     ? PHASE_BY_GAME_STATE[gameState]
     : undefined;
+}
+
+function parseScore(player: JsonObject | undefined): Score | undefined {
+  const kills = asNumber(player?.kills);
+  const deaths = asNumber(player?.deaths);
+  const assists = asNumber(player?.assists);
+  const lastHits = asNumber(player?.last_hits);
+  const denies = asNumber(player?.denies);
+  if (kills === undefined || deaths === undefined || assists === undefined || lastHits === undefined || denies === undefined) {
+    return undefined;
+  }
+  return { kills, deaths, assists, lastHits, denies };
 }
 
 function parseHero(hero: JsonObject | undefined): GsiSnapshot['hero'] {
