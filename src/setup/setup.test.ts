@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { appDataDir } from './app-data.ts';
-import { GSI_CONFIG_FILE } from './gsi-config.ts';
+import { GSI_CONFIG_FILE, GSI_RATE_ENV, parseGsiRate } from './gsi-config.ts';
 import type { Host } from './host.ts';
 import { checkLaunchOptions } from './launch-options.ts';
 import { describeSetup, runSetup, type SetupStatus } from './setup.ts';
@@ -199,6 +199,19 @@ describe('runSetup', () => {
     assert.deepEqual(fs.readFileSync(second.configPath), firstConfig);
   });
 
+  test('asks Dota for at most one update a second by default, and a new rate rewrites the config', () => {
+    const { host } = macWithDota('-gamestateintegration');
+
+    const byDefault = runSetup(host);
+    assert.ok(byDefault.kind === 'ready');
+    assert.match(fs.readFileSync(byDefault.configPath, 'utf8'), /"throttle"\t"1\.0"/);
+
+    const faster = runSetup(host, 0.5);
+    assert.ok(faster.kind === 'ready');
+    assert.equal(faster.configChanged, true);
+    assert.match(fs.readFileSync(faster.configPath, 'utf8'), /"throttle"\t"0\.5"/);
+  });
+
   test('rewrites a config file whose content differs', () => {
     const { host, gsiDir } = macWithDota('-gamestateintegration');
     writeFile(path.join(gsiDir, GSI_CONFIG_FILE), '"old" { }');
@@ -266,5 +279,22 @@ describe('launch options', () => {
       { accountId: '1', hasGsiFlag: true },
       { accountId: '2', hasGsiFlag: false },
     ]);
+  });
+});
+
+describe('parseGsiRate', () => {
+  test('uses 1 s when the variable is unset or empty, and accepts 0.1 to 10 seconds', () => {
+    assert.deepEqual(parseGsiRate(undefined), { seconds: 1, warning: undefined });
+    assert.deepEqual(parseGsiRate(' '), { seconds: 1, warning: undefined });
+    assert.deepEqual(parseGsiRate('0.5'), { seconds: 0.5, warning: undefined });
+    assert.deepEqual(parseGsiRate('10'), { seconds: 10, warning: undefined });
+  });
+
+  test('ignores a value outside 0.1 to 10 seconds and says so', () => {
+    for (const value of ['abc', '0', '0.05', '11', '-1']) {
+      const rate = parseGsiRate(value);
+      assert.equal(rate.seconds, 1, value);
+      assert.match(rate.warning ?? '', new RegExp(`^Ignored ${GSI_RATE_ENV}=".*"\\. Use a number of seconds from 0\\.1 to 10\\.`), value);
+    }
   });
 });

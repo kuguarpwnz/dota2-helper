@@ -8,21 +8,27 @@ import QRCode from 'qrcode';
 import packageJson from '../package.json' with { type: 'json' };
 import { loadHeroes } from './data/heroes.ts';
 import { loadItems } from './data/items.ts';
+import { loadPatch } from './data/patch.ts';
 import { checkStratzToken, readStratzToken, REJECTED_TOKEN, removeStratzToken, saveStratzToken, type StratzStatus } from './data/stratz.ts';
 import { DEBUG_PAGE, DEBUG_PAGE_CSP } from './debug-page.ts';
 import { advanceMatch, INITIAL_MATCH, type MatchEvent } from './gsi/match.ts';
 import { createRecorder } from './gsi/recorder.ts';
 import { GsiParseError, isJsonObject, parseGsiPost, type GsiSnapshot } from './gsi/snapshot.ts';
 import { applySetupAction, EMPTY_SETUP, parseMatchSetup, setupForMatch, type MatchSetup } from './match-setup/match-setup.ts';
+import { PROVIDERS } from './providers/registry.ts';
 import { readBody } from './read-body.ts';
 import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
+import { GSI_RATE_ENV, parseGsiRate } from './setup/gsi-config.ts';
 import { describeSetup, runSetup } from './setup/setup.ts';
+import type { StatsSlice } from './stats/slice.ts';
+import { hoursToMs, parseStatsRefreshHours, STATS_REFRESH_ENV } from './stats/refresh.ts';
+import { createStatsStore } from './stats/store.ts';
 import { lanAddresses } from './ui/lan.ts';
 import { renderPage } from './ui/page.ts';
 import { startUiServer } from './ui/server.ts';
 
-export type App = { port: number; uiPort: number; close(): Promise<void> };
+export type App = { port: number; uiPort: number; statsSlices(heroId: number): StatsSlice[]; close(): Promise<void> };
 
 const LISTEN_HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -41,7 +47,11 @@ export async function startApp(options: {
 }): Promise<App> {
   const { host, log } = options;
   log(`dota2-helper ${packageJson.version} started on ${host.platform}, Node ${process.version}`);
-  const setup = runSetup(host);
+  const gsiRate = parseGsiRate(host.env[GSI_RATE_ENV]);
+  if (gsiRate.warning !== undefined) log(gsiRate.warning);
+  const statsRefresh = parseStatsRefreshHours(host.env[STATS_REFRESH_ENV]);
+  if (statsRefresh.warning !== undefined) log(statsRefresh.warning);
+  const setup = runSetup(host, gsiRate.seconds);
   const setupLines = describeSetup(setup);
   for (const line of setupLines) log(line);
   const dataDir = appDataDir(host);
@@ -49,8 +59,21 @@ export async function startApp(options: {
   const uiKey = ensureSecret(dataDir, 'ui-key');
 
   const listSource = { dir: dataDir, fetchJson: host.fetchJson, now: Date.now(), log };
-  const [heroes, items] = await Promise.all([loadHeroes(listSource), loadItems(listSource)]);
+  const patch = await loadPatch(listSource);
+  const [heroes, items] = await Promise.all([loadHeroes({ ...listSource, patch }), loadItems({ ...listSource, patch })]);
   const heroIds = new Set(heroes.map((hero) => hero.id));
+  const heroNames = new Map(heroes.map((hero) => [hero.id, hero.displayName]));
+  const heroName = (heroId: number) => heroNames.get(heroId) ?? `hero ${heroId}`;
+  const stats =
+    patch === undefined
+      ? undefined
+      : createStatsStore({
+          providers: PROVIDERS,
+          patch,
+          context: { dir: dataDir, items, fetchJson: host.fetchJson, refreshAfterMs: hoursToMs(statsRefresh.hours) },
+          heroName,
+          log,
+        });
   const setupPath = path.join(dataDir, SETUP_FILE);
   let matchSetup = readMatchSetup(setupPath);
   let match = INITIAL_MATCH;
@@ -113,8 +136,13 @@ export async function startApp(options: {
     match = next.state;
     for (const event of next.events) {
       log(describeEvent(event));
-      if (event.kind === 'match-started') changeMatchSetup(setupForMatch(matchSetup, event.matchId));
+      if (event.kind === 'match-started') {
+        changeMatchSetup(setupForMatch(matchSetup, event.matchId));
+        stats?.recheck();
+      }
     }
+    const heroId = snapshot.hero?.id;
+    if (heroId !== undefined && heroIds.has(heroId)) void stats?.request(heroId);
     ui.publish();
     send(res, 200);
   }
@@ -124,7 +152,14 @@ export async function startApp(options: {
     if (pathname === '/debug') {
       return send(res, 200, DEBUG_PAGE, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': DEBUG_PAGE_CSP });
     }
-    send(res, 200, JSON.stringify(match), { 'content-type': 'application/json' });
+    const statsSlices = (stats?.loaded() ?? []).map((slice) => ({
+      label: slice.label,
+      hero: heroName(slice.heroId),
+      patch: slice.patch,
+      rows: slice.rows.length,
+      fetchedAt: slice.fetchedAt,
+    }));
+    send(res, 200, JSON.stringify({ ...match, statsSlices }), { 'content-type': 'application/json' });
   }
 
   const server = http.createServer((req, res) => {
@@ -183,6 +218,7 @@ export async function startApp(options: {
   return {
     port,
     uiPort: ui.port,
+    statsSlices: (heroId) => stats?.slices(heroId) ?? [],
     close: async () => {
       await Promise.all([
         ui.close(),

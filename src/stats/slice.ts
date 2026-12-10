@@ -1,0 +1,21 @@
+import type { Position } from '../match-setup/match-setup.ts';
+
+export type Bracket = 'herald-guardian' | 'crusader-archon' | 'legend-ancient' | 'divine-immortal';
+
+export type ClockWindow = { from: number | undefined; to: number | undefined };
+
+export type ItemPurchaseRow = { item: string; window: ClockWindow; count: number; wins: number | undefined };
+
+// id and label name the data for logs and credits in reasons. Algorithms pick slices by what they cover, never by these.
+export type StatsSlice = {
+  id: string;
+  label: string;
+  heroId: number;
+  patch: string;
+  fetchedAt: number;
+  position: Position | undefined;
+  bracket: Bracket | undefined;
+  counts: 'matches' | 'purchases';
+  population: number | undefined;
+  rows: ItemPurchaseRow[];
+};

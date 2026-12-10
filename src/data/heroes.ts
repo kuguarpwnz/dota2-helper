@@ -15,12 +15,12 @@ export function parseHeroes(raw: unknown): Hero[] {
   for (const entry of Object.values(raw)) {
     if (!isJsonObject(entry)) continue;
     const { id, name, localized_name: displayName, aliases } = entry;
-    if (!Number.isInteger(id) || (id as number) <= 0) continue;
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) continue;
     if (typeof name !== 'string' || !name.startsWith(HERO_PREFIX)) continue;
     const shortName = name.slice(HERO_PREFIX.length);
     if (!SHORT_NAME.test(shortName) || typeof displayName !== 'string' || displayName === '') continue;
     heroes.push({
-      id: id as number,
+      id,
       name: shortName,
       displayName,
       aliases: Array.isArray(aliases) ? aliases.filter((alias): alias is string => typeof alias === 'string') : [],
