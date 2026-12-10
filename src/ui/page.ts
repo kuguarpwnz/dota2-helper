@@ -696,9 +696,35 @@ function render(state) {
   }
 }
 
-const events = new EventSource('/events');
-events.onmessage = (event) => render(JSON.parse(event.data));
-events.onerror = () => setBadge('lost', 'Lost connection to the app');
+// A locked phone can freeze the page's timers for longer than the server's heartbeat, so the
+// browser's own EventSource retry can be left stuck on a dead connection. Force a fresh one
+// whenever the page becomes visible again and the last message is older than that heartbeat.
+const EVENT_STALE_MS = 15_000;
+let events;
+let lastEventAt = Date.now();
+
+function connectEvents() {
+  events = new EventSource('/events');
+  events.onmessage = (event) => {
+    lastEventAt = Date.now();
+    render(JSON.parse(event.data));
+  };
+  events.onerror = () => setBadge('lost', 'Lost connection to the app');
+}
+
+function reconnectIfStale() {
+  if (events.readyState === EventSource.CLOSED || Date.now() - lastEventAt > EVENT_STALE_MS) {
+    events.close();
+    connectEvents();
+  }
+}
+
+connectEvents();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') reconnectIfStale();
+});
+window.addEventListener('pageshow', reconnectIfStale);
+window.addEventListener('focus', reconnectIfStale);
 </script>
 </body>
 </html>
