@@ -7,7 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { startApp, type App } from './app.ts';
 import { HEROES_URL, type Hero } from './data/heroes.ts';
+import { popularityUrl, timingsUrl } from './data/item-stats.ts';
 import { ITEMS_URL, type Item } from './data/items.ts';
+import { PATCH_URL } from './data/patch.ts';
+import POPULARITY from './data/fixtures/opendota/item-popularity-hero-1.json' with { type: 'json' };
+import TIMINGS from './data/fixtures/opendota/item-timings-hero-1.json' with { type: 'json' };
+import PATCHES from './data/fixtures/opendota/patch.json' with { type: 'json' };
+import FIXTURE_ITEMS from './data/fixtures/opendota/items.json' with { type: 'json' };
 import type { MatchState } from './gsi/match.ts';
 import type { MatchSetup, SetupAction } from './match-setup/match-setup.ts';
 import { replayRecording } from './gsi/replay.ts';
@@ -25,8 +31,8 @@ const OPENDOTA_HEROES = {
 };
 
 const OPENDOTA_ITEMS = {
-  power_treads: { dname: 'Power Treads', cost: 1400 },
-  recipe_bracer: { dname: 'Recipe: Bracer', cost: 210 },
+  power_treads: { id: 63, dname: 'Power Treads', cost: 1400 },
+  recipe_bracer: { id: 72, dname: 'Recipe: Bracer', cost: 210 },
 };
 const OPENDOTA = new Map<string, unknown>([
   [HEROES_URL, OPENDOTA_HEROES],
@@ -47,7 +53,7 @@ function tempHome(): string {
 }
 
 async function start(
-  options: { record?: boolean; openBrowser?: boolean; interfaces?: Interfaces; home?: string } = {},
+  options: { record?: boolean; openBrowser?: boolean; interfaces?: Interfaces; home?: string; fetchJson?: Host['fetchJson'] } = {},
 ): Promise<Started> {
   const home = options.home ?? tempHome();
   const opened: string[] = [];
@@ -58,7 +64,7 @@ async function start(
     readWindowsSteamPath: () => undefined,
     openUrl: (url) => opened.push(url),
     networkInterfaces: () => options.interfaces ?? {},
-    fetchJson: (url) => Promise.resolve(OPENDOTA.get(url)),
+    fetchJson: options.fetchJson ?? ((url) => Promise.resolve(OPENDOTA.get(url))),
   };
   const lines: string[] = [];
   const recordTo = options.record ? path.join(home, 'recordings') : undefined;
@@ -488,8 +494,8 @@ describe('match setup', () => {
     const reply = await request(app.uiPort, { path: '/items.json', cookie: await cookieFor(app.uiPort, uiKey) });
     assert.equal(reply.status, 200);
     assert.deepEqual(JSON.parse(reply.body) as Item[], [
-      { name: 'power_treads', displayName: 'Power Treads', cost: 1400, image: `${ITEM_ICONS}power_treads.png` },
-      { name: 'recipe_bracer', displayName: 'Recipe: Bracer', cost: 210, image: `${ITEM_ICONS}recipe.png` },
+      { id: 63, name: 'power_treads', displayName: 'Power Treads', cost: 1400, image: `${ITEM_ICONS}power_treads.png`, components: [] },
+      { id: 72, name: 'recipe_bracer', displayName: 'Recipe: Bracer', cost: 210, image: `${ITEM_ICONS}recipe.png`, components: [] },
     ]);
   });
 
@@ -525,5 +531,69 @@ describe('match setup', () => {
     cleanups.push(() => events.close());
 
     assert.deepEqual((await events.next()).setup, setup);
+  });
+});
+
+async function until(check: () => boolean): Promise<void> {
+  for (let tries = 0; !check() && tries < 500; tries++) await new Promise((resolve) => setTimeout(resolve, 10));
+}
+
+describe('item stats', () => {
+  test('a replayed snapshot with Anti-Mage downloads his OpenDota stats once, even with several posts in flight', async () => {
+    const answers = new Map<string, unknown>([
+      [PATCH_URL, PATCHES],
+      [HEROES_URL, OPENDOTA_HEROES],
+      [ITEMS_URL, FIXTURE_ITEMS],
+      [popularityUrl(1), POPULARITY],
+      [timingsUrl(1), TIMINGS],
+    ]);
+    const fetched: string[] = [];
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const { app, token, lines } = await start({
+      fetchJson: async (url) => {
+        fetched.push(url);
+        if (url === popularityUrl(1) || url === timingsUrl(1)) await released;
+        return answers.get(url);
+      },
+    });
+    const snapshot = fs
+      .readFileSync(FIXTURE, 'utf8')
+      .split('\n')
+      .map((line) => (line === '' ? undefined : (JSON.parse(line) as { post: { hero?: { id?: number } } }).post))
+      .find((body) => body?.hero?.id === 1);
+    assert.ok(snapshot, 'the synthetic recording has a post with hero id 1');
+    const loadedLine = 'Loaded item stats for Anti-Mage from OpenDota (patch 7.42).';
+
+    const replies = await Promise.all(Array.from({ length: 5 }, () => post(app.port, { ...snapshot, auth: { token } })));
+    release();
+    await until(() => lines.includes(loadedLine));
+    assert.equal((await post(app.port, { ...snapshot, auth: { token } })).status, 200);
+
+    assert.deepEqual(replies.map((reply) => reply.status), [200, 200, 200, 200, 200]);
+    assert.equal(fetched.filter((url) => url === popularityUrl(1)).length, 1);
+    assert.equal(fetched.filter((url) => url === timingsUrl(1)).length, 1);
+    assert.equal(lines.filter((line) => line === loadedLine).length, 1);
+    assert.equal(app.itemStats(1)?.popularity.mid[1].item, 'bfury');
+    const state = JSON.parse((await request(app.port, { path: '/debug/state' })).body) as { itemStats: unknown };
+    assert.deepEqual(state.itemStats, [{ hero: 'Anti-Mage', patch: '7.42', source: 'opendota', fetchedAt: app.itemStats(1)?.fetchedAt }]);
+  });
+
+  test('a failed download logs one line and retries in the next match, not on every post', async () => {
+    const fetched: string[] = [];
+    const answers = new Map<string, unknown>([[PATCH_URL, PATCHES], ...OPENDOTA]);
+    const { app, token, lines } = await start({ fetchJson: (url) => (fetched.push(url), Promise.resolve(answers.get(url))) });
+    const failures = () => lines.filter((line) => line.startsWith('Could not load item stats for Anti-Mage from OpenDota: '));
+
+    await post(app.port, gsiPost('A', token));
+    await until(() => failures().length > 0);
+    await post(app.port, gsiPost('A', token));
+    assert.equal(fetched.filter((url) => url === popularityUrl(1)).length, 1);
+    assert.equal(failures().length, 1);
+    assert.match(failures()[0], /itemPopularity answered in an unexpected shape/);
+
+    await post(app.port, gsiPost('B', token));
+    assert.equal(fetched.filter((url) => url === popularityUrl(1)).length, 2);
+    assert.equal(app.itemStats(1), undefined);
   });
 });

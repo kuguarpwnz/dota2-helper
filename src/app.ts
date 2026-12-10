@@ -7,7 +7,9 @@ import path from 'node:path';
 import QRCode from 'qrcode';
 import packageJson from '../package.json' with { type: 'json' };
 import { loadHeroes } from './data/heroes.ts';
+import { createItemStatsStore, type HeroItemStats } from './data/item-stats.ts';
 import { loadItems } from './data/items.ts';
+import { loadPatch } from './data/patch.ts';
 import { DEBUG_PAGE, DEBUG_PAGE_CSP } from './debug-page.ts';
 import { advanceMatch, INITIAL_MATCH, type MatchEvent } from './gsi/match.ts';
 import { createRecorder } from './gsi/recorder.ts';
@@ -21,7 +23,7 @@ import { lanAddresses } from './ui/lan.ts';
 import { renderPage } from './ui/page.ts';
 import { startUiServer } from './ui/server.ts';
 
-export type App = { port: number; uiPort: number; close(): Promise<void> };
+export type App = { port: number; uiPort: number; itemStats(heroId: number): HeroItemStats | undefined; close(): Promise<void> };
 
 const LISTEN_HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -48,8 +50,15 @@ export async function startApp(options: {
   const uiKey = ensureSecret(dataDir, 'ui-key');
 
   const listSource = { dir: dataDir, fetchJson: host.fetchJson, now: Date.now(), log };
-  const [heroes, items] = await Promise.all([loadHeroes(listSource), loadItems(listSource)]);
+  const patch = await loadPatch(listSource);
+  const [heroes, items] = await Promise.all([loadHeroes({ ...listSource, patch }), loadItems({ ...listSource, patch })]);
   const heroIds = new Set(heroes.map((hero) => hero.id));
+  const heroNames = new Map(heroes.map((hero) => [hero.id, hero.displayName]));
+  const heroName = (heroId: number) => heroNames.get(heroId) ?? `hero ${heroId}`;
+  const itemStats =
+    patch === undefined
+      ? undefined
+      : createItemStatsStore({ source: { dir: dataDir, patch, items, fetchJson: host.fetchJson }, heroName, log });
   const setupPath = path.join(dataDir, SETUP_FILE);
   let matchSetup = readMatchSetup(setupPath);
   let match = INITIAL_MATCH;
@@ -99,8 +108,13 @@ export async function startApp(options: {
     match = next.state;
     for (const event of next.events) {
       log(describeEvent(event));
-      if (event.kind === 'match-started') changeMatchSetup(setupForMatch(matchSetup, event.matchId));
+      if (event.kind === 'match-started') {
+        changeMatchSetup(setupForMatch(matchSetup, event.matchId));
+        itemStats?.retryFailed();
+      }
     }
+    const heroId = snapshot.hero?.id;
+    if (heroId !== undefined && heroIds.has(heroId)) itemStats?.request(heroId);
     ui.publish();
     send(res, 200);
   }
@@ -110,7 +124,13 @@ export async function startApp(options: {
     if (pathname === '/debug') {
       return send(res, 200, DEBUG_PAGE, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': DEBUG_PAGE_CSP });
     }
-    send(res, 200, JSON.stringify(match), { 'content-type': 'application/json' });
+    const loadedStats = (itemStats?.loaded() ?? []).map((stats) => ({
+      hero: heroName(stats.heroId),
+      patch: stats.patch,
+      source: stats.source,
+      fetchedAt: stats.fetchedAt,
+    }));
+    send(res, 200, JSON.stringify({ ...match, itemStats: loadedStats }), { 'content-type': 'application/json' });
   }
 
   const server = http.createServer((req, res) => {
@@ -167,6 +187,7 @@ export async function startApp(options: {
   return {
     port,
     uiPort: ui.port,
+    itemStats: (heroId) => itemStats?.get(heroId),
     close: async () => {
       await Promise.all([
         ui.close(),

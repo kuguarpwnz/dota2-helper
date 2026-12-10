@@ -45,6 +45,7 @@ function render(state) {
     ['Backpack', items && slots(items.backpack)],
     ['Stash', items && slots(items.stash)],
     ['Neutral', items && (items.neutral ?? '-')],
+    ['Item stats', state.itemStats.map((stats) => stats.hero + ', patch ' + stats.patch + ', from ' + stats.source + ', downloaded ' + new Date(stats.fetchedAt).toLocaleString()).join('; ') || 'none loaded'],
     ['Last post', state.lastPostAt === undefined ? 'never' : Math.round((Date.now() - state.lastPostAt) / 1000) + ' s ago'],
   ];
   fields.replaceChildren(...rows.map(([label, value]) => {
