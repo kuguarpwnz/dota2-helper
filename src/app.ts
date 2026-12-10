@@ -18,6 +18,7 @@ import { PROVIDERS } from './providers/registry.ts';
 import { readBody } from './read-body.ts';
 import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
+import { GSI_RATE_ENV, parseGsiRate } from './setup/gsi-config.ts';
 import { describeSetup, runSetup } from './setup/setup.ts';
 import type { StatsSlice } from './stats/slice.ts';
 import { createStatsStore } from './stats/store.ts';
@@ -44,7 +45,9 @@ export async function startApp(options: {
 }): Promise<App> {
   const { host, log } = options;
   log(`dota2-helper ${packageJson.version} started on ${host.platform}, Node ${process.version}`);
-  const setup = runSetup(host);
+  const gsiRate = parseGsiRate(host.env[GSI_RATE_ENV]);
+  if (gsiRate.warning !== undefined) log(gsiRate.warning);
+  const setup = runSetup(host, gsiRate.seconds);
   const setupLines = describeSetup(setup);
   for (const line of setupLines) log(line);
   const dataDir = appDataDir(host);

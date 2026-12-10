@@ -15,6 +15,8 @@ npm start
 
 While the app runs, open http://127.0.0.1:38240/debug to see the game state it reads from Dota.
 
+Dota sends the app an update at most once a second. To change that, set `DOTA2_HELPER_GSI_RATE` to a number of seconds from 0.1 to 10 before you start the app, for example `DOTA2_HELPER_GSI_RATE=2 npm start`. Then restart Dota 2 so it reads the new rate.
+
 ## Open it on your phone
 
 When the app starts, it opens its page in your PC's browser and prints a link and a QR code in the terminal. Your phone must be on the same Wi-Fi as the PC.
