@@ -47,22 +47,22 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Build.**
 
-- [ ] Create a TypeScript Node.js project with one start command, `npm start`.
-- [ ] Add typecheck, lint, and test commands.
-- [ ] Add a CI job that runs those commands on Windows, macOS, and Linux.
-- [ ] Push the project to the private GitHub repository `kuguarpwnz/dota2-helper` so the Windows PC can clone it.
+- [x] Create a TypeScript Node.js project with one start command, `npm start`.
+- [x] Add typecheck, lint, and test commands.
+- [x] Add a CI job that runs those commands on Windows, macOS, and Linux.
+- [x] Push the project to the private GitHub repository `kuguarpwnz/dota2-helper` so the Windows PC can clone it.
 
 **You see.**
 
-- [ ] `npm start` prints a startup line on this Mac, and the CI run is green on all three operating systems.
+- [x] `npm start` prints a startup line on this Mac, and the CI run is green on all three operating systems.
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] One smoke test passes in CI on all three operating systems.
+- [x] One smoke test passes in CI on all three operating systems.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Clone the repository on the Windows PC, run `npm install` and `npm start`, and see the same startup line.
+- [x] Clone the repository on the Windows PC, run `npm install` and `npm start`, and see the same startup line.
 
 ## Set up Dota for GSI with no manual config (M1)
 
@@ -70,29 +70,29 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Build.**
 
-- [ ] Find every Steam install on the machine.
-  - [ ] On Windows, read the `SteamPath` registry value and check the default Program Files folders.
-  - [ ] On macOS, check `~/Library/Application Support/Steam`.
-  - [ ] On Linux, check the native, Flatpak, and Snap Steam folders.
-- [ ] Read `steamapps/libraryfolders.vdf` in each Steam install and pick the library that lists app `570`, which is Dota 2.
-- [ ] Write the GSI config file into `game/dota/cfg/gamestate_integration/` with a random auth token. Running setup twice leaves the same file.
-- [ ] Ask Dota only for the data blocks the app uses, and set the update interval to about half a second. Valve says GSI can lower the frame rate, so the app asks for as little as it needs.
-- [ ] Read each Steam account's `localconfig.vdf` and check the Dota launch options for `-gamestateintegration`. Handle a missing option per decision 1.
-- [ ] Report setup as one status. Its values are Steam not found, Dota not installed, launch option missing, and ready.
+- [x] Find every Steam install on the machine.
+  - [x] On Windows, read the `SteamPath` registry value and check the default Program Files folders.
+  - [x] On macOS, check `~/Library/Application Support/Steam`.
+  - [x] On Linux, check the native, Flatpak, and Snap Steam folders.
+- [x] Read `steamapps/libraryfolders.vdf` in each Steam install and pick the library that lists app `570`, which is Dota 2.
+- [x] Write the GSI config file into `game/dota/cfg/gamestate_integration/` with a random auth token. Running setup twice leaves the same file.
+- [x] Ask Dota only for the data blocks the app uses, and set the update interval to about half a second. Valve says GSI can lower the frame rate, so the app asks for as little as it needs.
+- [x] Read each Steam account's `localconfig.vdf` and check the Dota launch options for `-gamestateintegration`. Handle a missing option per decision 1.
+- [x] Report setup as one status. Its values are Steam not found, Dota not installed, launch option missing, and ready.
 
 **You see.**
 
-- [ ] On this Mac the status reads "Dota not installed", because Steam is installed here but Dota is not.
-- [ ] On the Windows PC the status reads "ready" once the launch option is set, and the config file exists in the Dota folder.
+- [x] On this Mac the status reads "Dota not installed", because Steam is installed here but Dota is not.
+- [x] On the Windows PC the status reads "ready" once the launch option is set, and the config file exists in the Dota folder.
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Tests run the detector against fake Steam folders for each operating system. The cases are Dota in a second library on another drive, Dota missing, an existing config file, and a launch option line that already has other options.
+- [x] Tests run the detector against fake Steam folders for each operating system. The cases are Dota in a second library on another drive, Dota missing, an existing config file, and a launch option line that already has other options.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
 - [ ] On the Windows PC, delete the config file, start the app, and confirm the app writes it again without asking anything.
-- [ ] On this Mac, confirm the status says Dota is not installed.
+- [x] On this Mac, confirm the status says Dota is not installed.
 
 ## Read the live game into one game state (M2)
 
@@ -100,10 +100,10 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Build.**
 
-- [ ] Accept GSI posts on `127.0.0.1` only, and reject any post without the auth token.
-- [ ] Parse each post into one game state with your hero, level, game clock, gold, net worth, GPM, inventory, backpack, stash, neutral item, account ID, and match ID. Parsing happens once, where the data enters the app.
-- [ ] Track the match as one state machine. Its phases are no game, hero selection, strategy time, pre-game, in progress, and post-game. A new match ID clears the previous match setup.
-- [ ] In dev mode, record every raw post to a file. Add a replay command that sends a recording back to the app at real speed or faster.
+- [x] Accept GSI posts on `127.0.0.1` only, and reject any post without the auth token.
+- [x] Parse each post into one game state with your hero, level, game clock, gold, net worth, GPM, inventory, backpack, stash, neutral item, account ID, and match ID. Parsing happens once, where the data enters the app.
+- [x] Track the match as one state machine. Its phases are no game, hero selection, strategy time, pre-game, in progress, and post-game. A new match ID clears the previous match setup.
+- [x] In dev mode, record every raw post to a file. Add a replay command that sends a recording back to the app at real speed or faster.
 
 **You see.**
 
@@ -124,14 +124,14 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Build.**
 
-- [ ] Serve one web page from the app. Open it in the PC's browser at startup and print a QR code in the terminal.
-- [ ] Listen on the local network with a long random token in the page address. The QR code carries the token, so the phone needs no typing. Requests without the token get no data.
-- [ ] Push every state change to all open pages over Server-Sent Events.
-- [ ] Build three screens.
-  - [ ] Setup status, from M1.
-  - [ ] Match setup, with your position and the five enemy heroes. Each enemy has a position picker. If the M4 data shows a hero's most played position, the picker starts there.
-  - [ ] Live view, with your hero, the clock, your gold, and the suggestion list from M5.
-- [ ] Keep the match setup per match ID, so a page reload or a second device shows the same picks.
+- [x] Serve one web page from the app. Open it in the PC's browser at startup and print a QR code in the terminal.
+- [x] Listen on the local network with a long random token in the page address. The QR code carries the token, so the phone needs no typing. Requests without the token get no data.
+- [x] Push every state change to all open pages over Server-Sent Events.
+- [x] Build three screens.
+  - [x] Setup status, from M1.
+  - [x] Match setup, with your position and the five enemy heroes. Each enemy has a position picker. If the M4 data shows a hero's most played position, the picker starts there.
+  - [x] Live view, with your hero, the clock, your gold, and the suggestion list from M5.
+- [x] Keep the match setup per match ID, so a page reload or a second device shows the same picks.
 
 **You see.**
 
@@ -139,7 +139,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Tests cover the token check and the match setup rules. The rules are five different enemy heroes and each position from 1 to 5 used once.
+- [x] Tests cover the token check and the match setup rules. The rules are five different enemy heroes and each position from 1 to 5 used once.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
@@ -166,14 +166,14 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Build.**
 
-- [ ] Write the shared slice format, the provider registry, and the lint rule. Move the OpenDota statistics into `src/providers/opendota/` with an adapter.
+- [x] Write the shared slice format, the provider registry, and the lint rule. Move the OpenDota statistics into `src/providers/opendota/` with an adapter.
 - [x] With your token, run the STRATZ queries by hand before writing any parser. Confirm the field names, the unit of `time`, and the sample sizes for one hero and position in one week. Evidence is the saved responses in `src/data/fixtures/stratz/`, next to the queries that produced them.
-- [ ] Download the hero and item constants from OpenDota. They have names, image paths, item costs, components, and recipe costs. Cache them on disk and refresh them when OpenDota reports a new patch.
-- [ ] Load hero and item images from the Steam CDN, using the image paths in the OpenDota constants.
-- [ ] Add a settings field for the STRATZ token. The token stays on this machine.
+- [x] Download the hero and item constants from OpenDota. They have names, image paths, item costs, components, and recipe costs. Cache them on disk and refresh them when OpenDota reports a new patch.
+- [x] Load hero and item images from the Steam CDN, using the image paths in the OpenDota constants.
+- [x] Add a settings field for the STRATZ token. The token stays on this machine.
 - [x] Download item statistics from STRATZ with `itemStartingPurchase`, `itemFullPurchase`, and `itemBootPurchase`, filtered by hero, position, and rank bracket. Each row has an item, a time, a match count, and a win count. Fetch a hero the first time you play it, and cache the result per hero, position, bracket, and patch.
-- [ ] Send `User-Agent: STRATZ_API` with every STRATZ request, because Cloudflare blocks requests without it.
-- [ ] When there is no STRATZ token, fall back to OpenDota. Its item popularity has purchase counts per game phase from the hero's 100 most recent parsed matches, and its item timings have win rates for items that cost 1,400 gold or more. Neither has positions.
+- [x] Send `User-Agent: STRATZ_API` with every STRATZ request, because Cloudflare blocks requests without it.
+- [x] When there is no STRATZ token, fall back to OpenDota. Its item popularity has purchase counts per game phase from the hero's 100 most recent parsed matches, and its item timings have win rates for items that cost 1,400 gold or more. Neither has positions.
 - [x] Use the Divine and Immortal bracket for every player, so the app copies the builds of the best players. When a hero and position has fewer than 300 Divine–Immortal games in the week, the app adds the next rank group down, Legend–Ancient and then Crusader–Archon, until there are 300 games, and uses all ranks as the last step. The slice label names the range, such as "Legend–Immortal". Witch Doctor mid had 78 Divine–Immortal games and a different build, while 684 games from Divine to Legend gave the same build as all ranks. The app looks up no rank, so the account ID stays on the PC. Appendix A has the measurements behind this choice.
 - [ ] Bundle a small data snapshot in the repository, so the app works offline and the tests never call the network.
 
@@ -183,8 +183,8 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Parser tests run on saved STRATZ and OpenDota responses. A response in an unexpected shape fails the parse with a clear message instead of reaching an algorithm.
-- [ ] Adapter tests turn saved OpenDota and STRATZ responses into slices and check their windows, counts, positions, and brackets.
+- [x] Parser tests run on saved STRATZ and OpenDota responses. A response in an unexpected shape fails the parse with a clear message instead of reaching an algorithm.
+- [x] Adapter tests turn saved OpenDota and STRATZ responses into slices and check their windows, counts, positions, and brackets.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
@@ -285,7 +285,7 @@ A first slice runs ahead of M5, the same way the M5 build-order prototype runs a
 
 - [x] Add a first-run flow on the PC page that walks through finding Dota, the launch option, the STRATZ token, and connecting your phone. Skip a step whose check already passes, and remember a step you skip or finish so a later run resumes instead of repeating it.
 - [ ] Show a clear message for each failure the user can fix. The cases are no STRATZ token, no network, Dota closed, and the phone blocked by the firewall.
-- [ ] Write the README steps for Windows, macOS, and Linux.
+- [x] Write the README steps for Windows, macOS, and Linux.
 
 **You see.**
 
