@@ -190,7 +190,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - It holds the enemy heroes and their positions.
   - It holds the hero and item lists, and every statistic that is loaded. Today that is OpenDota, plus STRATZ when you have a token.
   - An advisor that lacks the data it needs returns fewer suggestions or none, never an error.
-- The output is a list of suggestions. Each one has an item, a one-line reason, its cost, the gold you still need, and either "buy now" or "save for".
+- The output is a ranked list of up to 10 suggestions. Each one has an item, a score, a one-line reason, its cost, the gold you still need, and either "buy now" or "save for". The runner picks the 3 the phone shows.
 - One registry file lists the advisors. Adding an advisor means one new file and one line in the registry, with no other code changes.
 - Shared helpers live in `src/advisors/shared/`. They cover ownership and components, gold math, the hero threat table, and the counter item map. Advisors may use them and do not have to.
 - The runner runs each enabled advisor on its own.
@@ -199,6 +199,11 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - An advisor may set a gap between runs, such as 30 s for an AI advisor, so it is not asked twice a second. Rule-based advisors run on every update.
   - A run that passes the advisor's time limit is aborted through the signal. The limit defaults to 200 ms, and an AI advisor may ask for up to 60 s.
   - A run that throws, times out, or names an unknown item is dropped and logged once. That advisor keeps its previous list, and the others still show.
+- Lists stay stable, so the phone does not flicker. The runner applies the last three rules below to every advisor, an AI one included.
+  - Rule-based advisors run on every update, about once a second, but their list changes only when something that matters changes. That means you buy or sell an item, your gold crosses an item's cost, the clock reaches the next statistics time window, the enemy setup changes, or you die.
+  - Finish what you started. Once you hold a component of an item the phone showed, that item stays on top, marked "Finish", until you complete it. It goes away early only if the advisor drops it from its full list of 10.
+  - A new item takes a shown item's place only when it scores at least 15% higher, so near ties do not swap back and forth.
+  - The phone redraws a list only when it changes.
 - Each result carries the game time it was made for. The phone shows that an advisor is still thinking, and how old its list is, such as "as of 12:30". A list from an earlier match never shows.
 - An AI advisor comes after the MVP, which has no AI. This design only makes room for it.
 
@@ -230,6 +235,10 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - [ ] Passing its time limit aborts the run through the signal and keeps its previous list.
   - [ ] A list it finishes after a new match starts is dropped.
   - [ ] The other advisors keep showing when one throws, times out, or names an unknown item.
+- [ ] Stability tests run on the runner with a fake advisor.
+  - [ ] Gold rising every second, with nothing else changing, keeps the shown list the same.
+  - [ ] Buying a component of a shown item keeps that item on top, marked "Finish", until you complete it.
+  - [ ] A new item that scores 10% higher does not replace a shown one, and one that scores 20% higher does.
 - [ ] Table tests for "Stats and counters" run one scenario each.
   - [ ] Sven against Phantom Assassin lists an evasion counter that Sven players buy, such as Monkey King Bar.
   - [ ] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
