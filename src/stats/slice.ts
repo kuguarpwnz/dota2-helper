@@ -14,7 +14,8 @@ export type StatsSlice = {
   patch: string;
   fetchedAt: number;
   position: Position | undefined;
-  bracket: Bracket | undefined;
+  // The rank groups the numbers come from. Undefined means every rank.
+  brackets: Bracket[] | undefined;
   counts: 'matches' | 'purchases';
   population: number | undefined;
   rows: ItemPurchaseRow[];

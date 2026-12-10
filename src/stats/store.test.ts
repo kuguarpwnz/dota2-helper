@@ -24,7 +24,7 @@ const slice = (fetchedAt: number): StatsSlice => ({
   patch: '7.42',
   fetchedAt,
   position: undefined,
-  bracket: undefined,
+  brackets: undefined,
   counts: 'matches',
   population: undefined,
   rows: [],

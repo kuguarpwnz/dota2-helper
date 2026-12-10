@@ -155,7 +155,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - A provider lives in `src/providers/<name>/`. It downloads and caches its own answers, and its adapter turns them into the shared format. Adding a provider means one new folder and one line in the provider registry.
 - The shared format describes item purchases on one hero as a slice.
   - A slice holds the hero, the patch, a label for crediting the data in reasons, and the download time. It does not name its provider.
-  - It also holds the position and rank bracket it covers. Either is empty when the provider does not split by it.
+  - It also holds the position and the rank groups it covers. Either is empty when the provider does not split by it.
   - Each row holds an item, a game-clock window with a start and an end, a game count, and a win count. The win count is empty when the provider has none.
 - Each adapter maps its provider's time format into windows.
   - OpenDota's purchase timings come in buckets that end at 7:30, 10:00, 12:00, 15:00, 20:00, 25:00, and 30:00, so the 15:00 row becomes the window from 12:00 to 15:00. The counts fall from one bucket to the next, so the buckets are not running totals.
@@ -171,15 +171,15 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - [ ] Download the hero and item constants from OpenDota. They have names, image paths, item costs, components, and recipe costs. Cache them on disk and refresh them when OpenDota reports a new patch.
 - [ ] Load hero and item images from the Steam CDN, using the image paths in the OpenDota constants.
 - [ ] Add a settings field for the STRATZ token. The token stays on this machine.
-- [ ] Download item statistics from STRATZ with `itemStartingPurchase`, `itemFullPurchase`, and `itemBootPurchase`, filtered by hero, position, and rank bracket. Each row has an item, a time, a match count, and a win count. Fetch a hero the first time you play it, and cache the result per hero, position, bracket, and patch.
+- [x] Download item statistics from STRATZ with `itemStartingPurchase`, `itemFullPurchase`, and `itemBootPurchase`, filtered by hero, position, and rank bracket. Each row has an item, a time, a match count, and a win count. Fetch a hero the first time you play it, and cache the result per hero, position, bracket, and patch.
 - [ ] Send `User-Agent: STRATZ_API` with every STRATZ request, because Cloudflare blocks requests without it.
 - [ ] When there is no STRATZ token, fall back to OpenDota. Its item popularity has purchase counts per game phase from the hero's 100 most recent parsed matches, and its item timings have win rates for items that cost 1,400 gold or more. Neither has positions.
-- [ ] Pick your rank bracket from your OpenDota rank, using the account ID from GSI. Map it to the STRATZ bracket groups, Herald and Guardian, Crusader and Archon, Legend and Ancient, or Divine and Immortal. If the profile is private or has no rank, use a bracket setting.
+- [x] Use the Divine and Immortal bracket for every player, so the app copies the builds of the best players. When a hero and position has fewer than 300 Divine–Immortal games in the week, the app adds the next rank group down, Legend–Ancient and then Crusader–Archon, until there are 300 games, and uses all ranks as the last step. The slice label names the range, such as "Legend–Immortal". Witch Doctor mid had 78 Divine–Immortal games and a different build, while 684 games from Divine to Legend gave the same build as all ranks. The app looks up no rank, so the account ID stays on the PC. Appendix A has the measurements behind this choice.
 - [ ] Bundle a small data snapshot in the repository, so the app works offline and the tests never call the network.
 
 **You see.**
 
-- [ ] The settings page shows the current patch, your bracket and where it came from, and the time of the last data download.
+- [ ] The settings page shows the current patch, the rank groups in use for your hero, such as Divine–Immortal or Legend–Immortal, and the time of the last data download.
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
@@ -221,23 +221,20 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - The phone redraws a list only when it changes.
 - Each result carries the game time it was made for. The phone shows that an algorithm is still thinking, and how old its list is, such as "as of 12:30". A list from an earlier match never shows.
 - An AI algorithm comes after the MVP, which has no AI. This design only makes room for it.
-- Item order stays simple in the MVP. It comes from the minute players of your hero and position usually buy each item, plus the items you already own. Battle Fury comes before Yasha because Anti-Mage carries buy it around minute 15 and Yasha around minute 19. The app does not learn build order from single matches. Appendix B says why.
-- An item is suggested only while players still buy it at the current minute. A late item drops out when fewer than 10% of its purchases happen at or after the current minute. In the week of December 3 to 10, 2026, Anti-Mage carries finished only 0.3% of their Battle Fury after minute 25, and they won 18% of those games. So at minute 40 the app never says to finish Battle Fury.
-- The statistics hold only while you follow the usual build, because every number comes from games that mostly followed it. About 95% of Anti-Mage games have Battle Fury, so Manta's numbers really mean Manta after Battle Fury.
-  - A core item is one bought in at least half as many matches as the hero's most bought item. You are off the usual build when you lack a core item that is already late by the rule above.
-  - Off the usual build, "Stats and counters" stops ranking by statistics. The phone says so plainly, for example "Off the usual build, Battle Fury is late", and shows only suggestions that do not depend on the build, such as counter items.
-  - The MVP never suggests selling parts of an item it dropped.
-  - The thresholds, 10% and one half, are first guesses. `npm run compare` shows what changing them does.
+- Item order stays simple in the MVP. The build is the items Divine–Immortal players of your hero and position buy in at least half their games, in the order of their usual purchase minute. For Anti-Mage carry that is roughly Magic Wand, Power Treads, Battle Fury, Yasha, Manta Style, Eye of Skadi, and Skull Basher.
+- The next item is the first one in the build that you do not own, whatever the clock says. A late core item stays next. Battle Fury at minute 25 still comes before Manta Style, because skipping it leaves you weaker for the rest of the game. You follow the Immortal build, just later than Immortals do.
+- The app does not learn build order from single matches. Appendix B says why.
+- The one-half threshold is a first guess. `npm run compare` shows what changing it does.
 
 **Build.**
 
 - [ ] Write the algorithm input and output types, the registry, and the runner. The runner runs each algorithm on its own, merges updates that arrive during a run, honors each algorithm's gap and time limit, and aborts late runs.
 - [ ] Shared helper, ownership. Skip items you own or have built into a bigger item, and count the components you hold toward an item's cost.
 - [ ] Shared helper, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
-- [ ] Shared helper, usual build. Find the core items of your hero and position, drop items that are late at the current minute, and tell whether you are off the usual build. Both algorithms drop late items. Only "Stats and counters" acts on being off the usual build, so "Popular now" stays the plain baseline.
+- [ ] Shared helper, build order. List the build items of your hero and position in order, and return the first one you do not own.
 - [ ] Algorithm 1, "Popular now," is the baseline. It ranks the items players of your hero buy around the current minute and skips what you own. Every other algorithm must beat it.
-- [ ] Algorithm 2, "Stats and counters," follows three rules and uses both shared helpers.
-  - [ ] Rule 1, the timing build. Rank the items that players of your hero and position buy around the current minute. Weight each item by its win rate above the hero's average and by its sample size, and drop items below a minimum sample.
+- [ ] Algorithm 2, "Stats and counters," follows three rules and uses the shared helpers.
+  - [ ] Rule 1, the build order. Put the next build item first and the build items after it next, in order. The clock does not move a build item.
   - [ ] Rule 2, counters. Tag each enemy hero with threats such as evasion, invisibility, illusions, magic burst, physical burst, disables, silences, healing, and mana burn. Weight each threat by the enemy's position, so a position 1 threat counts more than a position 5 threat. Map each threat to its counter items.
   - [ ] Rule 3, fit. Keep a counter item only if players of your hero and position buy it often enough. This rule keeps Assault Cuirass off Crystal Maiden.
 - [ ] Build the hero threat table for every hero by hand. A script that guesses threats from OpenDota ability text gives a first draft, and the reference tool's list (MIT licensed) covers about 60 heroes. Review every row, because the script draft is wrong for some heroes. It missed Riki and tagged Enchantress as an illusion hero.
@@ -268,8 +265,8 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - [ ] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
   - [ ] A component you hold lowers the gold still needed for its parent item.
   - [ ] With no STRATZ token, both algorithms still return suggestions from OpenDota data, and "Stats and counters" still applies the counter rules.
-  - [ ] Anti-Mage carry at minute 25 without Battle Fury does not list Battle Fury. "Stats and counters" says you are off the usual build and lists only counter items.
-  - [ ] Anti-Mage carry at minute 25 with Battle Fury is on the usual build and lists Manta Style.
+  - [ ] Anti-Mage carry at minute 25 without Battle Fury lists Battle Fury first.
+  - [ ] Anti-Mage carry with Battle Fury and Yasha lists Manta Style first.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
@@ -326,6 +323,14 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 - The samples are large. For Anti-Mage carry in Legend and Ancient in week 2970, 68,301 matches start with Quelling Blade and 73,251 buy Power Treads. Battle Fury's busiest minute, 14, has 13,502 matches. All ranks together have 2.5 times as many purchases.
 - Late items show higher win rates, 61% for Eye of Skadi against 47% for Battle Fury, most likely because only longer, winning games reach them. Algorithms must not read that as a better item.
 
+**Rank groups buy nearly the same core items, at a different pace.** Measured on 2026-12-10 for the week of December 3 to 10, 2026.
+
+- Anti-Mage carry buys Battle Fury, Yasha, and Manta Style in 93% to 100% of games in every rank group. Late items shift. Eye of Skadi is in 34% of Herald–Guardian games and 57% of Divine–Immortal games.
+- Supports and mids differ more. Crystal Maiden support buys Glimmer Cape in 65% of Herald–Guardian games and 40% of Divine–Immortal games, and Aghanim's Scepter in 51% and 26%. Invoker mid buys Kaya in 59% and 73%.
+- Divine–Immortal players finish items sooner. Their Anti-Mage carries finish Battle Fury around minute 14 against 16 in Herald–Guardian, Manta Style around 21 against 24, and Eye of Skadi around 30 against 36.
+- Divine–Immortal samples stay large. In that week Anti-Mage carry had about 21,600 games, Crystal Maiden support about 13,000, and Invoker mid about 31,400.
+- Each rank group's win rates describe games against that rank group, so no measurement shows that Immortal item choices win more in lower ranks. Copying them is a choice, made on 2026-12-10.
+
 **OpenDota has item costs and recipes but no position data.** Measured. The item constants hold 522 items with cost, components, and category. Of the built items, 87 cost their components plus a recipe, and 36 cost exactly their components. Item popularity is counts only, from the hero's 100 most recent parsed matches. Item timings have win rates without positions, and small samples, such as 12 games for one item at one time.
 
 **OpenDota allows 60 calls a minute and 3,000 a day without a key.** Measured from the response headers. One explorer query counts as 10 calls.
@@ -348,7 +353,7 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 
 **Use OpenDota alone.** OpenDota item popularity has purchase counts by game phase but no win rates and no positions. It stays as the fallback when there is no STRATZ token.
 
-**Rank items by raw win rate.** Players buy luxury items when they are already winning, so raw buyer win rate rewards the wrong items. The "Stats and counters" algorithm weights win rate above the hero's average, together with timing and sample size.
+**Rank items by raw win rate.** Players buy luxury items when they are already winning, so raw buyer win rate rewards the wrong items. The build order uses how often Divine–Immortal players buy an item, not its win rate.
 
 **Learn build order from single matches.** Measured on 2026-12-10 with a free STRATZ token, and rejected for the MVP. It would answer what players buy after skipping an item, which the weekly statistics cannot. The data is the blocker.
 
@@ -358,7 +363,7 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
   - STRATZ's query for many matches at once answers "User is not an admin."
   - OpenDota's public match list shows every team as `[0,0,0,0]`. Its hero search returns only the 10 newest matches, and its SQL explorer holds only pro matches, 164 Anti-Mage games in 90 days.
 - Research needs far more data. [Dallmann et al. 2022](https://arxiv.org/abs/2201.08724) parsed 348,642 ranked matches to predict the next item from earlier purchases. The best model had the right item in its top 3 74% of the time, against 29% for the most popular items. It copies what players do and ignores the clock, gold, and enemies. [TTIR](https://arxiv.org/abs/2007.15236) adds team and role context. [A 2024 Aalto thesis](https://sal.aalto.fi/publications/pdf-files/theses/mas/tjal24a_public.pdf) estimates win probability from the game state in League of Legends, which can judge an item by how much it raises that. Each needs full match records.
-- A later project could collect matches every day for each patch and train on them. Until then the app detects when you leave the usual build and says so.
+- A later project could collect matches every day for each patch and train on them. Until then the app keeps you on the Immortal build order, late or not.
 
 ## Appendix C. Risks
 

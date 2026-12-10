@@ -10,18 +10,18 @@ import { parseItemPurchases } from './parse.ts';
 function fixtureSlice(position: 1 | undefined): StatsSlice {
   const parsed = parseItemPurchases(ANTI_MAGE_CARRY, parseItems(FIXTURE_ITEMS));
   assert.ok('purchases' in parsed);
-  const slices = toSlices({ heroId: 1, patch: '7.42', fetchedAt: 1000, position, purchases: parsed.purchases });
+  const slices = toSlices({ heroId: 1, patch: '7.42', fetchedAt: 1000, position, brackets: ['divine-immortal'], purchases: parsed.purchases });
   assert.equal(slices.length, 1);
   return slices[0];
 }
 
 describe('toSlices', () => {
-  test('the slice counts matches for the position asked for, across every bracket', () => {
+  test('the slice counts matches for the position and bracket asked for', () => {
     const slice = fixtureSlice(1);
 
     assert.deepEqual(
-      { id: slice.id, heroId: slice.heroId, patch: slice.patch, fetchedAt: slice.fetchedAt, position: slice.position, bracket: slice.bracket, counts: slice.counts },
-      { id: 'stratz/item-purchases', heroId: 1, patch: '7.42', fetchedAt: 1000, position: 1, bracket: undefined, counts: 'matches' },
+      { id: slice.id, heroId: slice.heroId, patch: slice.patch, fetchedAt: slice.fetchedAt, position: slice.position, brackets: slice.brackets, counts: slice.counts },
+      { id: 'stratz/item-purchases', heroId: 1, patch: '7.42', fetchedAt: 1000, position: 1, brackets: ['divine-immortal'], counts: 'matches' },
     );
     assert.equal(fixtureSlice(undefined).position, undefined);
   });
