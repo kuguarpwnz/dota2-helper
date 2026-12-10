@@ -54,7 +54,7 @@ export function renderPage({ phone }: PageContent): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>dota2-helper</title>
+<title>Dota 2 Helper</title>
 <style>
   * { box-sizing: border-box; }
   body { font: 16px/1.4 system-ui, sans-serif; margin: 0; padding: 1rem; background: #121417; color: #e6e6e6; overflow-wrap: anywhere; }
@@ -120,10 +120,13 @@ export function renderPage({ phone }: PageContent): string {
   .small-slots { display: flex; gap: 4px; margin-top: 4px; }
   .small-slots .slot { width: 42px; height: 31px; }
   #backpack .slot { opacity: 0.55; }
+  body.onboarding-active { display: flex; flex-direction: column; min-height: 100vh; }
+  body.onboarding-active main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 1rem 0; }
+  #onboarding { max-width: 26rem; width: 100%; margin: 0 auto; padding: 1.75rem; border: 1px solid #2a2e35; border-top: 3px solid #2e9a59; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
   #onboarding .onb-steps { margin: 0.5rem 0; padding-left: 1.25rem; }
   .onb-note { margin: 0.5rem 0 0; font-size: 0.875rem; }
   #onboarding button { margin-top: 0.5rem; margin-right: 0.5rem; }
-  #onboarding > div > h2 { margin-top: 0; }
+  #onboarding > div > h2 { margin-top: 0; font-size: 1.25rem; text-align: center; }
   #build-list { list-style: none; margin: 0; padding: 0; }
   .build-item { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 0 0.6rem; align-items: center; padding: 0.4rem 0; border-top: 1px solid #2a2e35; }
   .build-item:first-child { border-top: 0; }
@@ -160,13 +163,12 @@ export function renderPage({ phone }: PageContent): string {
   @media (min-width: 900px) {
     main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; gap: 0 1rem; align-items: start; }
     #match-setup { grid-row: 1 / span 3; grid-column: 2; }
-    #onboarding { grid-column: 1 / -1; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>dota2-helper</h1>
+  <h1>Dota 2 Helper</h1>
   <div class="header-end"><span id="badge">Waiting for Dota 2</span><button id="open-settings" type="button" aria-label="Settings" title="Settings">${GEAR_ICON}</button></div>
 </header>
 <main>
@@ -258,6 +260,7 @@ const POSITIONS = [1, 2, 3, 4, 5];
 const MY_POSITION_LABELS = ['1 Carry', '2 Mid', '3 Offlane', '4 Soft support', '5 Hard support'];
 const ITEM_IMAGE_BASE = ${JSON.stringify(ITEM_IMAGE_BASE)};
 const badge = document.getElementById('badge');
+const openSettings = document.getElementById('open-settings');
 const live = document.getElementById('live');
 const heroLine = document.getElementById('hero-line');
 const heroPortrait = document.getElementById('hero-portrait');
@@ -661,7 +664,7 @@ function showSettingsSection(id) {
   for (const section of settings.querySelectorAll('.settings-section')) section.hidden = section.id !== id;
 }
 
-document.getElementById('open-settings').onclick = () => {
+openSettings.onclick = () => {
   settings.dataset.view = 'list';
   if (!settingsLinks.some((link) => link.getAttribute('aria-current') === 'true')) showSettingsSection(settingsLinks[0].dataset.section);
   settings.showModal();
@@ -721,7 +724,10 @@ function renderOnboardingReport(div, report) {
 
 function renderOnboarding(onboarding, stratz) {
   onboardingSection.hidden = !onboarding;
+  document.body.classList.toggle('onboarding-active', !!onboarding);
   for (const section of appSections) section.hidden = !!onboarding;
+  badge.hidden = !!onboarding;
+  openSettings.hidden = !!onboarding;
   if (!onboarding) return;
   for (const [step, div] of Object.entries(onbDivs)) div.hidden = step !== onboarding.step;
   if (onboarding.step === 'find-dota' || onboarding.step === 'launch-option') renderOnboardingReport(onbDivs[onboarding.step], onboarding.report);

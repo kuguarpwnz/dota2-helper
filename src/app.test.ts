@@ -322,7 +322,7 @@ describe('phone page', () => {
       page.headers['content-security-policy'],
       "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.steamstatic.com",
     );
-    assert.match(page.body, /<h1>dota2-helper<\/h1>/);
+    assert.match(page.body, /<h1>Dota 2 Helper<\/h1>/);
     assert.match(page.body, /<section id="onboarding" hidden>/);
     assert.match(page.body, /<div id="onb-find-dota" hidden>/);
     assert.doesNotMatch(page.body, /(src|href)="https?:/);
