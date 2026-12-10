@@ -688,39 +688,47 @@ describe('STRATZ token', () => {
     for (const text of [reply.body, JSON.stringify(broadcast), page.body, ...lines]) assert.ok(!text.includes(NEW_TOKEN), text);
   });
 
-  test('the page has the STRATZ token section when the PC itself asks for it', async () => {
+  test('the page has a settings button, and the STRATZ token section lives only in the settings window', async () => {
     const { app, uiKey } = await start();
 
     const page = await request(app.uiPort, { path: '/', cookie: await cookieFor(app.uiPort, uiKey) });
+    const dialogAt = page.body.indexOf('<dialog id="settings"');
 
     assert.equal(page.status, 200);
-    assert.match(page.body, /<section id="stratz"><h2>STRATZ token<\/h2><\/section>/);
+    assert.match(page.body, /<button id="open-settings" type="button" aria-label="Settings"/);
+    assert.ok(dialogAt > 0, 'the page has the settings window');
+    const dialog = page.body.slice(dialogAt, page.body.indexOf('</dialog>', dialogAt));
+    assert.match(dialog, /<button class="settings-link" type="button" data-section="stratz">STRATZ token<\/button>/);
+    assert.match(dialog, /<section id="stratz" class="settings-section"/);
+    assert.doesNotMatch(page.body.slice(0, dialogAt), /id="stratz"/);
   });
 
-  test('a phone on the LAN gets no STRATZ section and cannot change the token', async (t) => {
+  test('a phone on the LAN gets the same page and can save and remove the token', async (t) => {
     const external = Object.values(os.networkInterfaces())
       .flat()
       .find((address) => address?.family === 'IPv4' && !address.internal);
     if (external === undefined) return t.skip('this machine has no non-loopback IPv4 address');
     const { app, host, uiKey } = await start({ postJson: stratzAccepting(NEW_TOKEN) });
     const cookie = await cookieFor(app.uiPort, uiKey);
-    const fromLan = { address: external.address, cookie };
+    const fromLan = { address: external.address, cookie, headers: { origin: `http://${external.address}:${app.uiPort}` } };
 
-    const page = await request(app.uiPort, { ...fromLan, path: '/' });
+    const phonePage = await request(app.uiPort, { ...fromLan, path: '/' });
+    const pcPage = await request(app.uiPort, { path: '/', cookie });
     const change = await request(app.uiPort, {
       ...fromLan,
       method: 'POST',
       path: '/stratz-token',
       body: JSON.stringify({ token: NEW_TOKEN }),
-      headers: { ...JSON_HEADERS, origin: `http://${external.address}:${app.uiPort}` },
+      headers: { ...JSON_HEADERS, ...fromLan.headers },
     });
+    const savedFromPhone = savedToken(host);
     const removal = await request(app.uiPort, { ...fromLan, method: 'DELETE', path: '/stratz-token' });
 
-    assert.equal(page.status, 200);
-    assert.doesNotMatch(page.body, /id="stratz"/);
-    assert.equal(change.status, 403);
-    assert.match((JSON.parse(change.body) as { error: string }).error, /^Only this PC can change the STRATZ token\./);
-    assert.equal(removal.status, 403);
+    assert.equal(phonePage.status, 200);
+    assert.equal(phonePage.body, pcPage.body);
+    assert.equal(tokenReply(change).check, 'works');
+    assert.equal(savedFromPhone, NEW_TOKEN);
+    assert.deepEqual(tokenReply(removal), { saved: false });
     assert.equal(savedToken(host), undefined);
   });
 });

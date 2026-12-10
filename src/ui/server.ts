@@ -9,7 +9,6 @@ import type { MatchState } from '../gsi/match.ts';
 import { isJsonObject } from '../gsi/snapshot.ts';
 import { parseSetupAction, type MatchSetup, type SetupAction } from '../match-setup/match-setup.ts';
 import { readBody } from '../read-body.ts';
-import { isLoopback } from './lan.ts';
 import { PAGE_CSP } from './page.ts';
 
 type CurrentState = { match: MatchState; setup: MatchSetup; stratz: StratzStatus };
@@ -21,7 +20,6 @@ const COOKIE_NAME = 'dota2_helper_key';
 const HEARTBEAT_MS = 10_000;
 const MAX_SETUP_BODY_BYTES = 16 * 1024;
 const MAX_TOKEN_BODY_BYTES = 8 * 1024;
-const PC_ONLY = 'Only this PC can change the STRATZ token. Open the app on the PC.';
 const BAD_TOKEN = 'That does not look like a STRATZ token. Copy it again from stratz.com/api.';
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
 const JSON_TYPE = 'application/json';
@@ -48,7 +46,7 @@ const UNAUTHORIZED_PAGE = `<!doctype html>
 export async function startUiServer(options: {
   port: number;
   key: string;
-  page: (onPc: boolean) => string;
+  page: () => string;
   heroes: Hero[];
   items: Item[];
   current: () => CurrentState;
@@ -115,8 +113,6 @@ export async function startUiServer(options: {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const route = `${req.method} ${url.pathname}`;
     if (!ROUTES.has(route)) return send(res, 404);
-    const onPc = isLoopback(req.socket.remoteAddress);
-    if (url.pathname === '/stratz-token' && !onPc) return sendJson(res, 403, { error: PC_ONLY });
     if (route === 'GET /' && url.searchParams.has('key')) {
       if (!isKey(url.searchParams.get('key'))) return send(res, 401, UNAUTHORIZED_PAGE, HTML);
       return send(res, 303, '', {
@@ -138,7 +134,7 @@ export async function startUiServer(options: {
       case 'DELETE /stratz-token':
         return void handleStratzToken(req, res).catch(() => send(res, 500));
       default:
-        return send(res, 200, options.page(onPc), { ...HTML, 'content-security-policy': PAGE_CSP });
+        return send(res, 200, options.page(), { ...HTML, 'content-security-policy': PAGE_CSP });
     }
   });
 
