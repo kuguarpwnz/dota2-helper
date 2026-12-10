@@ -1,5 +1,5 @@
 import { appDataDir, ensureSecret } from './app-data.ts';
-import { ensureGsiConfig } from './gsi-config.ts';
+import { DEFAULT_GSI_RATE_SECONDS, ensureGsiConfig } from './gsi-config.ts';
 import type { Host } from './host.ts';
 import { checkLaunchOptions } from './launch-options.ts';
 import { findDota, findSteamRoots, steamRootCandidates, type DotaInstall } from './steam.ts';
@@ -11,7 +11,7 @@ export type SetupStatus =
   | { kind: 'launch-option-missing'; dota: DotaInstall; configPath: string; configChanged: boolean }
   | { kind: 'ready'; dota: DotaInstall; configPath: string; configChanged: boolean };
 
-export function runSetup(host: Host): SetupStatus {
+export function runSetup(host: Host, gsiRateSeconds = DEFAULT_GSI_RATE_SECONDS): SetupStatus {
   const steamRoots = findSteamRoots(host);
   if (steamRoots.length === 0) return { kind: 'steam-not-found', searched: steamRootCandidates(host) };
 
@@ -20,7 +20,7 @@ export function runSetup(host: Host): SetupStatus {
 
   let config: { path: string; changed: boolean };
   try {
-    config = ensureGsiConfig(dota.gsiDir, ensureSecret(appDataDir(host), 'gsi-token'));
+    config = ensureGsiConfig(dota.gsiDir, ensureSecret(appDataDir(host), 'gsi-token'), gsiRateSeconds);
   } catch (error) {
     return { kind: 'config-write-failed', dota, reason: error instanceof Error ? error.message : String(error) };
   }
