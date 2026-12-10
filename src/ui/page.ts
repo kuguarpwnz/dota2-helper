@@ -92,7 +92,6 @@ export function renderPage({ setupLines, setupReady, phone, onPc }: PageContent)
   #stratz ol { margin: 0.5rem 0; padding-left: 1.25rem; }
   #stratz form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
   #stratz-input { flex: 1; width: auto; min-width: 12rem; }
-  #stratz .credit { margin: 0.75rem 0 0; font-size: 0.875rem; color: #9aa4b1; }
   #stratz-status { margin: 0; }
   #setup-error, #stratz-error { margin: 0 0 0.5rem; padding: 0.4rem 0.6rem; border-radius: 6px; background: #8a2a2a; }
   .qr svg { width: 240px; height: 240px; display: block; }
@@ -469,9 +468,7 @@ function buildStratz() {
   remove.hidden = true;
   const form = element('form');
   form.append(input, save, remove);
-  const credit = element('p', 'credit', 'Data from ');
-  credit.append(link('https://stratz.com', 'STRATZ'), ' and ', link('https://www.opendota.com', 'OpenDota'));
-  stratzSection.append(status, error, steps, form, credit);
+  stratzSection.append(status, error, steps, form);
   const view = { status, error, input, save, remove };
   form.onsubmit = (event) => {
     event.preventDefault();
