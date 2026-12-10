@@ -1,13 +1,18 @@
 import crypto from 'node:crypto';
 import { once } from 'node:events';
+import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 import QRCode from 'qrcode';
 import packageJson from '../package.json' with { type: 'json' };
+import { loadHeroes } from './data/heroes.ts';
 import { DEBUG_PAGE, DEBUG_PAGE_CSP } from './debug-page.ts';
 import { advanceMatch, INITIAL_MATCH, type MatchEvent } from './gsi/match.ts';
 import { createRecorder } from './gsi/recorder.ts';
 import { GsiParseError, isJsonObject, parseGsiPost, type GsiSnapshot } from './gsi/snapshot.ts';
+import { applySetupAction, EMPTY_SETUP, parseMatchSetup, setupForMatch, type MatchSetup } from './match-setup/match-setup.ts';
+import { readBody } from './read-body.ts';
 import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
 import { describeSetup, runSetup } from './setup/setup.ts';
@@ -19,6 +24,7 @@ export type App = { port: number; uiPort: number; close(): Promise<void> };
 
 const LISTEN_HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 1024 * 1024;
+const SETUP_FILE = 'match-setup.json';
 
 const describeEvent = (event: MatchEvent) =>
   event.kind === 'match-started' ? `Match ${event.matchId} started.` : `Phase is now ${event.to.replaceAll('-', ' ')}.`;
@@ -40,14 +46,36 @@ export async function startApp(options: {
   const token = Buffer.from(ensureSecret(dataDir, 'gsi-token'));
   const uiKey = ensureSecret(dataDir, 'ui-key');
 
+  const heroes = await loadHeroes({ dir: dataDir, fetchJson: host.fetchJson, now: Date.now(), log });
+  const heroIds = new Set(heroes.map((hero) => hero.id));
+  const setupPath = path.join(dataDir, SETUP_FILE);
+  let matchSetup = readMatchSetup(setupPath);
   let match = INITIAL_MATCH;
   let page = '';
-  const ui = await startUiServer({ port: options.uiPort, key: uiKey, page: () => page, currentMatch: () => match });
+
+  const changeMatchSetup = (next: MatchSetup) => {
+    if (next === matchSetup) return;
+    matchSetup = next;
+    fs.writeFileSync(setupPath, JSON.stringify(matchSetup));
+  };
+
+  const ui = await startUiServer({
+    port: options.uiPort,
+    key: uiKey,
+    page: () => page,
+    heroes,
+    current: () => ({ match, setup: matchSetup }),
+    changeSetup: (action) => {
+      const result = applySetupAction(matchSetup, action, { heroIds, myHeroId: match.snapshot?.hero?.id });
+      if ('setup' in result) changeMatchSetup(result.setup);
+      return result;
+    },
+  });
   let recorder: ReturnType<typeof createRecorder> | undefined;
   let port = 0;
 
   async function handlePost(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    const body = await readBody(req);
+    const body = await readBody(req, MAX_BODY_BYTES);
     if (body === undefined) return send(res, 413);
     let raw: unknown;
     try {
@@ -66,8 +94,11 @@ export async function startApp(options: {
     recorder?.record(raw);
     const next = advanceMatch(match, snapshot, Date.now());
     match = next.state;
-    for (const event of next.events) log(describeEvent(event));
-    ui.publish(match);
+    for (const event of next.events) {
+      log(describeEvent(event));
+      if (event.kind === 'match-started') changeMatchSetup(setupForMatch(matchSetup, event.matchId));
+    }
+    ui.publish();
     send(res, 200);
   }
 
@@ -145,14 +176,12 @@ export async function startApp(options: {
   };
 }
 
-async function readBody(req: http.IncomingMessage): Promise<Buffer | undefined> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size <= MAX_BODY_BYTES) chunks.push(chunk);
+function readMatchSetup(setupPath: string): MatchSetup {
+  try {
+    return parseMatchSetup(JSON.parse(fs.readFileSync(setupPath, 'utf8')));
+  } catch {
+    return EMPTY_SETUP;
   }
-  return size > MAX_BODY_BYTES ? undefined : Buffer.concat(chunks);
 }
 
 function hasToken(raw: unknown, token: Buffer): boolean {

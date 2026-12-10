@@ -25,6 +25,8 @@ On Windows, the first start can show a firewall prompt for Node.js. Click Allow 
 
 On Android, Chrome may ask to connect to nearby devices and show `ERR_LOCAL_NETWORK_PERMISSION_MISSING`. Tap Continue, then Allow, then reload the page. If you denied it before, open Android Settings, then Apps, Chrome, Permissions, and set Nearby devices to Allow.
 
+Under Match setup, pick your position and the five enemy heroes with their positions. The picks show on every open page and clear when the next match starts.
+
 The link holds the PC's network address. If the PC gets a new address, for example on another Wi-Fi, scan the new QR code.
 
 ## Record and replay a match

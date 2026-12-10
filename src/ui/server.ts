@@ -2,16 +2,22 @@ import crypto from 'node:crypto';
 import { once } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Hero } from '../data/heroes.ts';
 import type { MatchState } from '../gsi/match.ts';
+import { parseSetupAction, type MatchSetup, type SetupAction } from '../match-setup/match-setup.ts';
+import { readBody } from '../read-body.ts';
 import { PAGE_CSP } from './page.ts';
 
-export type PageState = { match: MatchState; serverTime: number };
-export type UiServer = { port: number; publish(match: MatchState): void; close(): Promise<void> };
+export type PageState = { match: MatchState; setup: MatchSetup; serverTime: number };
+export type UiServer = { port: number; publish(): void; close(): Promise<void> };
 
 const LISTEN_HOST = '0.0.0.0';
 const COOKIE_NAME = 'dota2_helper_key';
 const HEARTBEAT_MS = 10_000;
+const MAX_SETUP_BODY_BYTES = 16 * 1024;
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
+const JSON_TYPE = 'application/json';
+const ROUTES = new Set(['GET /', 'GET /events', 'GET /heroes.json', 'POST /setup']);
 
 const UNAUTHORIZED_PAGE = `<!doctype html>
 <html lang="en">
@@ -22,18 +28,16 @@ const UNAUTHORIZED_PAGE = `<!doctype html>
 </html>
 `;
 
-const toEvent = (match: MatchState) => {
-  const state: PageState = { match, serverTime: Date.now() };
-  return `data: ${JSON.stringify(state)}\n\n`;
-};
-
 export async function startUiServer(options: {
   port: number;
   key: string;
   page: () => string;
-  currentMatch: () => MatchState;
+  heroes: Hero[];
+  current: () => { match: MatchState; setup: MatchSetup };
+  changeSetup: (action: SetupAction) => { setup: MatchSetup } | { error: string };
 }): Promise<UiServer> {
   const key = Buffer.from(options.key);
+  const heroesJson = JSON.stringify(options.heroes);
   const streams = new Set<http.ServerResponse>();
 
   const isKey = (given: string | null | undefined) => {
@@ -42,22 +46,39 @@ export async function startUiServer(options: {
     return givenBytes.length === key.length && crypto.timingSafeEqual(givenBytes, key);
   };
 
-  const broadcast = (match: MatchState) => {
-    const event = toEvent(match);
+  const toEvent = () => {
+    const state: PageState = { ...options.current(), serverTime: Date.now() };
+    return `data: ${JSON.stringify(state)}\n\n`;
+  };
+
+  const broadcast = () => {
+    const event = toEvent();
     for (const stream of streams) stream.write(event);
   };
 
   function openStream(res: http.ServerResponse): void {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-    res.write(`retry: 2000\n${toEvent(options.currentMatch())}`);
+    res.write(`retry: 2000\n${toEvent()}`);
     streams.add(res);
     res.on('close', () => streams.delete(res));
   }
 
+  async function handleSetup(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== JSON_TYPE) return send(res, 415);
+    if (!isSameOrigin(req.headers.origin, req.headers.host)) return send(res, 403);
+    const body = await readBody(req, MAX_SETUP_BODY_BYTES);
+    if (body === undefined) return send(res, 413);
+    const action = parseSetupAction(parseJson(body.toString('utf8')));
+    const result = action === undefined ? { error: 'The app did not understand that change.' } : options.changeSetup(action);
+    if ('setup' in result) broadcast();
+    send(res, 'setup' in result ? 200 : 400, JSON.stringify(result), { 'content-type': JSON_TYPE });
+  }
+
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
-    if (req.method !== 'GET' || (url.pathname !== '/' && url.pathname !== '/events')) return send(res, 404);
-    if (url.pathname === '/' && url.searchParams.has('key')) {
+    const route = `${req.method} ${url.pathname}`;
+    if (!ROUTES.has(route)) return send(res, 404);
+    if (route === 'GET /' && url.searchParams.has('key')) {
       if (!isKey(url.searchParams.get('key'))) return send(res, 401, UNAUTHORIZED_PAGE, HTML);
       return send(res, 303, '', {
         location: '/',
@@ -65,13 +86,21 @@ export async function startUiServer(options: {
       });
     }
     if (!isKey(cookieValue(req.headers.cookie, COOKIE_NAME))) return send(res, 401, UNAUTHORIZED_PAGE, HTML);
-    if (url.pathname === '/events') return openStream(res);
-    send(res, 200, options.page(), { ...HTML, 'content-security-policy': PAGE_CSP });
+    switch (route) {
+      case 'GET /events':
+        return openStream(res);
+      case 'GET /heroes.json':
+        return send(res, 200, heroesJson, { 'content-type': JSON_TYPE, 'cache-control': 'max-age=3600' });
+      case 'POST /setup':
+        return void handleSetup(req, res).catch(() => send(res, 500));
+      default:
+        return send(res, 200, options.page(), { ...HTML, 'content-security-policy': PAGE_CSP });
+    }
   });
 
   server.listen(options.port, LISTEN_HOST);
   await once(server, 'listening');
-  const heartbeat = setInterval(() => broadcast(options.currentMatch()), HEARTBEAT_MS);
+  const heartbeat = setInterval(broadcast, HEARTBEAT_MS);
 
   return {
     port: (server.address() as AddressInfo).port,
@@ -86,6 +115,23 @@ export async function startUiServer(options: {
   };
 }
 
+function isSameOrigin(origin: string | undefined, host: string | undefined): boolean {
+  if (origin === undefined) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 function cookieValue(header: string | undefined, name: string): string | undefined {
   for (const pair of header?.split(';') ?? []) {
     const separator = pair.indexOf('=');
@@ -95,5 +141,6 @@ function cookieValue(header: string | undefined, name: string): string | undefin
 }
 
 function send(res: http.ServerResponse, status: number, body = '', headers: http.OutgoingHttpHeaders = {}): void {
+  if (res.headersSent) return;
   res.writeHead(status, headers).end(body);
 }

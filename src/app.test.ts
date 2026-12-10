@@ -6,7 +6,9 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { startApp, type App } from './app.ts';
+import type { Hero } from './data/heroes.ts';
 import type { MatchState } from './gsi/match.ts';
+import type { MatchSetup, SetupAction } from './match-setup/match-setup.ts';
 import { replayRecording } from './gsi/replay.ts';
 import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
@@ -14,6 +16,12 @@ import type { PageState } from './ui/server.ts';
 
 const FIXTURE = path.join(import.meta.dirname, 'gsi', 'fixtures', 'synthetic-bot-match.jsonl');
 const cleanups: (() => unknown)[] = [];
+const OPENDOTA_HEROES = {
+  '1': { id: 1, name: 'npc_dota_hero_antimage', localized_name: 'Anti-Mage', aliases: ['am'] },
+  '2': { id: 2, name: 'npc_dota_hero_axe', localized_name: 'Axe', aliases: [] },
+  '3': { id: 3, name: 'npc_dota_hero_bane', localized_name: 'Bane', aliases: [] },
+  '5': { id: 5, name: 'npc_dota_hero_crystal_maiden', localized_name: 'Crystal Maiden', aliases: ['cm'] },
+};
 
 after(async () => {
   for (const cleanup of cleanups.reverse()) await cleanup();
@@ -40,6 +48,7 @@ async function start(
     readWindowsSteamPath: () => undefined,
     openUrl: (url) => opened.push(url),
     networkInterfaces: () => options.interfaces ?? {},
+    fetchJson: () => Promise.resolve(OPENDOTA_HEROES),
   };
   const lines: string[] = [];
   const recordTo = options.record ? path.join(home, 'recordings') : undefined;
@@ -63,7 +72,7 @@ type Reply = { status: number; headers: http.IncomingHttpHeaders; body: string }
 
 function request(
   port: number,
-  options: { method?: string; path?: string; host?: string; body?: string; cookie?: string },
+  options: { method?: string; path?: string; host?: string; body?: string; cookie?: string; headers?: http.OutgoingHttpHeaders },
 ): Promise<Reply> {
   return new Promise((resolve, reject) => {
     const req = http.request(
@@ -72,7 +81,11 @@ function request(
         port,
         method: options.method ?? 'GET',
         path: options.path ?? '/',
-        headers: { host: options.host ?? `127.0.0.1:${port}`, ...(options.cookie === undefined ? {} : { cookie: options.cookie }) },
+        headers: {
+          host: options.host ?? `127.0.0.1:${port}`,
+          ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+          ...options.headers,
+        },
       },
       (res) => {
         let body = '';
@@ -270,7 +283,7 @@ describe('phone page', () => {
     assert.equal(page.status, 200);
     assert.equal(
       page.headers['content-security-policy'],
-      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:",
+      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.cloudflare.steamstatic.com",
     );
     assert.match(page.body, /<h1>dota2-helper<\/h1>/);
     assert.match(page.body, /Steam was not found\./);
@@ -292,6 +305,7 @@ describe('phone page', () => {
     assert.equal(events.contentType, 'text/event-stream');
     const first = await events.next();
     assert.equal(first.match.phase, 'no-game');
+    assert.deepEqual(first.setup, { myPosition: null, enemies: [] });
     assert.equal(typeof first.serverTime, 'number');
 
     assert.equal((await post(app.port, { ...inProgress, auth: { token } })).status, 200);
@@ -356,5 +370,137 @@ describe('phone page', () => {
 
     assert.equal(second.uiKey, first.uiKey);
     assert.equal((await request(second.app.uiPort, { path: '/', cookie })).status, 200);
+  });
+});
+
+const JSON_HEADERS = { 'content-type': 'application/json' };
+
+function postSetup(uiPort: number, cookie: string | undefined, action: unknown, headers: http.OutgoingHttpHeaders = JSON_HEADERS) {
+  return request(uiPort, { method: 'POST', path: '/setup', cookie, body: JSON.stringify(action), headers });
+}
+
+async function addEnemies(uiPort: number, cookie: string, actions: SetupAction[]): Promise<MatchSetup> {
+  let setup: MatchSetup | undefined;
+  for (const action of actions) {
+    const reply = await postSetup(uiPort, cookie, action);
+    assert.equal(reply.status, 200, reply.body);
+    setup = (JSON.parse(reply.body) as { setup: MatchSetup }).setup;
+  }
+  assert.ok(setup);
+  return setup;
+}
+
+const gsiPost = (matchId: string, token: string) => ({ ...inProgress, map: { ...inProgress.map, matchid: matchId }, auth: { token } });
+
+describe('match setup', () => {
+  test('POST /setup answers 401 without the cookie and changes nothing', async () => {
+    const { app, uiKey } = await start();
+
+    assert.equal((await postSetup(app.uiPort, undefined, { kind: 'add-enemy', heroId: 2 })).status, 401);
+    const events = await openEvents(app.uiPort, await cookieFor(app.uiPort, uiKey));
+    cleanups.push(() => events.close());
+    assert.deepEqual((await events.next()).setup.enemies, []);
+  });
+
+  test('POST /setup answers 415 for a non-JSON content type and 403 for a foreign Origin', async () => {
+    const { app, uiKey } = await start();
+    const cookie = await cookieFor(app.uiPort, uiKey);
+    const add = { kind: 'add-enemy', heroId: 2 };
+
+    assert.equal((await postSetup(app.uiPort, cookie, add, { 'content-type': 'text/plain' })).status, 415);
+    assert.equal((await postSetup(app.uiPort, cookie, add, {})).status, 415);
+    const foreign = { ...JSON_HEADERS, origin: 'http://evil.example' };
+    assert.equal((await postSetup(app.uiPort, cookie, add, foreign)).status, 403);
+    assert.equal((await postSetup(app.uiPort, cookie, add, { ...JSON_HEADERS, origin: 'null' })).status, 403);
+    const sameOrigin = { 'content-type': 'application/json; charset=utf-8', origin: `http://127.0.0.1:${app.uiPort}` };
+    assert.equal((await postSetup(app.uiPort, cookie, add, sameOrigin)).status, 200);
+  });
+
+  test('POST /setup answers 400 with a message for an invalid action', async () => {
+    const { app, uiKey } = await start();
+    const cookie = await cookieFor(app.uiPort, uiKey);
+
+    for (const action of [{ kind: 'add-enemy', heroId: '2' }, { kind: 'add-enemy', heroId: 99 }, { kind: 'remove-enemy', heroId: 2 }]) {
+      const reply = await postSetup(app.uiPort, cookie, action);
+      assert.equal(reply.status, 400, JSON.stringify(action));
+      const { error } = JSON.parse(reply.body) as { error: unknown };
+      assert.equal(typeof error, 'string');
+      assert.notEqual(error, '');
+    }
+    const notJson = await request(app.uiPort, { method: 'POST', path: '/setup', cookie, body: '{', headers: JSON_HEADERS });
+    assert.equal(notJson.status, 400);
+  });
+
+  test('a valid action answers 200 with the setup and reaches every open page', async () => {
+    const { app, uiKey } = await start();
+    const cookie = await cookieFor(app.uiPort, uiKey);
+    const pages = [await openEvents(app.uiPort, cookie), await openEvents(app.uiPort, cookie)];
+    cleanups.push(() => pages.forEach((page) => page.close()));
+    for (const page of pages) await page.next();
+
+    const setup = await addEnemies(app.uiPort, cookie, [
+      { kind: 'add-enemy', heroId: 5 },
+      { kind: 'set-enemy-position', heroId: 5, position: 4 },
+    ]);
+
+    assert.deepEqual(setup.enemies, [{ heroId: 5, position: 4 }]);
+    for (const page of pages) {
+      assert.deepEqual((await page.next()).setup.enemies, [{ heroId: 5, position: null }]);
+      assert.deepEqual((await page.next()).setup.enemies, [{ heroId: 5, position: 4 }]);
+    }
+  });
+
+  test('your own hero from GSI cannot be added as an enemy', async () => {
+    const { app, uiKey, token } = await start();
+    const cookie = await cookieFor(app.uiPort, uiKey);
+    assert.equal((await post(app.port, gsiPost('A', token))).status, 200);
+
+    assert.equal((await postSetup(app.uiPort, cookie, { kind: 'add-enemy', heroId: 1 })).status, 400);
+  });
+
+  test('/heroes.json needs the cookie and lists the heroes sorted with portraits', async () => {
+    const { app, uiKey } = await start();
+
+    assert.equal((await request(app.uiPort, { path: '/heroes.json' })).status, 401);
+    const reply = await request(app.uiPort, { path: '/heroes.json', cookie: await cookieFor(app.uiPort, uiKey) });
+    assert.equal(reply.status, 200);
+    assert.equal(reply.headers['cache-control'], 'max-age=3600');
+    const heroes = JSON.parse(reply.body) as Hero[];
+    assert.deepEqual(heroes.map((hero) => hero.displayName), ['Anti-Mage', 'Axe', 'Bane', 'Crystal Maiden']);
+    assert.match(heroes[0].image, /^https:\/\/cdn\.cloudflare\.steamstatic\.com\/.+\/antimage\.png$/);
+  });
+
+  test('a GSI post with a new match ID clears the enemies and keeps your position', async () => {
+    const { app, uiKey, token } = await start();
+    const cookie = await cookieFor(app.uiPort, uiKey);
+    assert.equal((await post(app.port, gsiPost('A', token))).status, 200);
+    await addEnemies(app.uiPort, cookie, [
+      { kind: 'set-my-position', position: 3 },
+      { kind: 'add-enemy', heroId: 2 },
+    ]);
+    const events = await openEvents(app.uiPort, cookie);
+    cleanups.push(() => events.close());
+    await events.next();
+
+    assert.equal((await post(app.port, gsiPost('A', token))).status, 200);
+    assert.deepEqual((await events.next()).setup, { matchId: 'A', myPosition: 3, enemies: [{ heroId: 2, position: null }] });
+    assert.equal((await post(app.port, gsiPost('B', token))).status, 200);
+    assert.deepEqual((await events.next()).setup, { matchId: 'B', myPosition: 3, enemies: [] });
+  });
+
+  test('the setup survives a restart of the app', async () => {
+    const home = tempHome();
+    const first = await start({ home });
+    const setup = await addEnemies(first.app.uiPort, await cookieFor(first.app.uiPort, first.uiKey), [
+      { kind: 'set-my-position', position: 1 },
+      { kind: 'add-enemy', heroId: 3 },
+      { kind: 'set-enemy-position', heroId: 3, position: 5 },
+    ]);
+
+    const second = await start({ home });
+    const events = await openEvents(second.app.uiPort, await cookieFor(second.app.uiPort, second.uiKey));
+    cleanups.push(() => events.close());
+
+    assert.deepEqual((await events.next()).setup, setup);
   });
 });
