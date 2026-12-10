@@ -181,8 +181,9 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Design.** The logic that decides what to buy is not one engine. It is a set of advisors, and each one is written on its own. We can compare them, keep the best one, or show several at once.
 
-- An advisor is one file in `src/advisors/`. It exports an id, a name, a one-line summary, and a `suggest(input)` function.
-- `suggest` is a pure function. Everything it needs arrives in its input, and it returns a ranked list. It never reads the network, files, the clock, or app state. That keeps each advisor apart from the app and from the other advisors, so any advisor can be tested and replayed on its own.
+- An advisor is one file in `src/advisors/`. It exports an id, a name, a one-line summary, a time limit, the shortest gap between its runs, and an async `suggest(input, signal)` function that resolves to a ranked list.
+- `suggest` is async, so an advisor may take its time. An AI advisor that asks the local Claude CLI and needs several seconds fits the same shape as a rule-based one. All game data arrives in its input, and it never reads app state or other advisors, so any advisor can be tested and replayed on its own.
+- Rule-based advisors are also pure. They never read the network, files, or the clock, so the same input always gives the same list. An advisor that needs an outside tool, such as the Claude CLI, gets it through the host seam, so its tests use a fake.
 - The app builds one typed input for all advisors.
   - It holds your hero and position, the clock, your gold, and the items you own, including Scepter and Shard.
   - It holds whether you are alive and your buyback cost.
@@ -192,11 +193,18 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - The output is a list of suggestions. Each one has an item, a one-line reason, its cost, the gold you still need, and either "buy now" or "save for".
 - One registry file lists the advisors. Adding an advisor means one new file and one line in the registry, with no other code changes.
 - Shared helpers live in `src/advisors/shared/`. They cover ownership and components, gold math, the hero threat table, and the counter item map. Advisors may use them and do not have to.
-- The app runs every enabled advisor on each game update. Some advisors fail in one update by throwing, by running longer than 50 ms, or by naming an unknown item. Those advisors are skipped for that update and logged once, and the others still show.
+- The runner runs each enabled advisor on its own.
+  - A slow advisor never delays the other advisors or the live view.
+  - An advisor has at most one run at a time. Game updates that arrive during a run are merged, and when the run ends the advisor runs once more with the latest input.
+  - An advisor may set a gap between runs, such as 30 s for an AI advisor, so it is not asked twice a second. Rule-based advisors run on every update.
+  - A run that passes the advisor's time limit is aborted through the signal. The limit defaults to 200 ms, and an AI advisor may ask for up to 60 s.
+  - A run that throws, times out, or names an unknown item is dropped and logged once. That advisor keeps its previous list, and the others still show.
+- Each result carries the game time it was made for. The phone shows that an advisor is still thinking, and how old its list is, such as "as of 12:30". A list from an earlier match never shows.
+- An AI advisor comes after the MVP, which has no AI. This design only makes room for it.
 
 **Build.**
 
-- [ ] Write the advisor input and output types, the registry, and the runner that calls every enabled advisor safely.
+- [ ] Write the advisor input and output types, the registry, and the runner. The runner runs each advisor on its own, merges updates that arrive during a run, honors each advisor's gap and time limit, and aborts late runs.
 - [ ] Shared helper, ownership. Skip items you own or have built into a bigger item, and count the components you hold toward an item's cost.
 - [ ] Shared helper, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
 - [ ] Advisor 1, "Popular now," is the baseline. It ranks the items players of your hero buy around the current minute and skips what you own. Every other advisor must beat it.
@@ -215,8 +223,13 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Shared contract tests run every registered advisor automatically, so a new advisor gets them for free. An advisor must never suggest an item you own, and must name only known items. It must give a reason for each suggestion, return the same output for the same input, and finish within 50 ms.
-- [ ] The runner keeps showing the other advisors when one throws, runs too long, or names an unknown item.
+- [ ] Shared contract tests run every registered advisor automatically, so a new advisor gets them for free. An advisor must never suggest an item you own, and must name only known items. It must give a reason for each suggestion and finish within its own time limit. A rule-based advisor must also return the same output for the same input.
+- [ ] Runner tests use a fake advisor that takes 5 s.
+  - [ ] It never delays a fast advisor.
+  - [ ] Ten updates during its run lead to exactly one more run, with the latest input.
+  - [ ] Passing its time limit aborts the run through the signal and keeps its previous list.
+  - [ ] A list it finishes after a new match starts is dropped.
+  - [ ] The other advisors keep showing when one throws, times out, or names an unknown item.
 - [ ] Table tests for "Stats and counters" run one scenario each.
   - [ ] Sven against Phantom Assassin lists an evasion counter that Sven players buy, such as Monkey King Bar.
   - [ ] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
