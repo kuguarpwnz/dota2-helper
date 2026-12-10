@@ -509,8 +509,9 @@ function link(href, text) {
 
 function goldLine(step) {
   if (step.buyNow === true) return 'Buy now, ' + number(step.goldNeeded) + ' gold';
-  const missing = number(step.goldNeeded) + ' gold to go';
-  if (step.buyNow === undefined || step.affordablePart === undefined) return missing;
+  if (step.buyNow === undefined) return number(step.goldNeeded) + ' gold';
+  const missing = number(step.goldShort) + ' gold to go';
+  if (step.affordablePart === undefined) return missing;
   return missing + '. You can buy ' + itemInfo(step.affordablePart).displayName + ' now';
 }
 

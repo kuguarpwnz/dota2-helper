@@ -17,9 +17,12 @@ export type BuildStep = { item: string; share: number; minute: number | undefine
 
 export type Suggestion = BuildStep & {
   cost: number | undefined;
+  // Gold still needed for the item after the parts you hold. Parts used by an item above are not counted twice.
   goldNeeded: number | undefined;
+  // How much gold you lack, counting only the gold left after buying the items above. Undefined without gold from the game.
+  goldShort: number | undefined;
   buyNow: boolean | undefined;
-  // The most expensive missing part you can afford now, when the whole item is out of reach.
+  // The most expensive missing part you can afford with that gold, when the whole item is out of reach.
   affordablePart: string | undefined;
 };
 
@@ -119,16 +122,20 @@ export function suggestBuild(input: BuildInput): BuildSuggestions | undefined {
   const byName = new Map(input.items.map((item) => [item.name, item]));
   const done = within([...input.held, ...input.seen], byName);
   const next = buildOrder(slice).filter((step) => !done.has(step.item)).slice(0, SHOWN);
+  // The list is a plan: each item spends the parts and gold the items above it would use.
+  const bag = new Map<string, number>();
+  for (const name of input.held) bag.set(name, (bag.get(name) ?? 0) + 1);
+  let left = input.gold;
   const suggestions = next.map((step): Suggestion => {
-    const bag = new Map<string, number>();
-    for (const name of input.held) bag.set(name, (bag.get(name) ?? 0) + 1);
     const { gold, parts } = need(step.item, bag, byName);
     const cost = byName.get(step.item)?.cost;
-    if (input.gold === undefined) return { ...step, cost, goldNeeded: gold, buyNow: undefined, affordablePart: undefined };
-    const buyNow = gold <= input.gold;
-    const affordable = buyNow ? [] : parts.filter((part) => part.item !== step.item && part.gold > 0 && part.gold <= (input.gold ?? 0));
+    if (left === undefined) return { ...step, cost, goldNeeded: gold, goldShort: undefined, buyNow: undefined, affordablePart: undefined };
+    const available = left;
+    const buyNow = gold <= available;
+    const affordable = buyNow ? [] : parts.filter((part) => part.item !== step.item && part.gold > 0 && part.gold <= available);
     const best = affordable.toSorted((a, b) => b.gold - a.gold)[0];
-    return { ...step, cost, goldNeeded: gold, buyNow, affordablePart: best?.item };
+    left = Math.max(0, available - gold);
+    return { ...step, cost, goldNeeded: gold, goldShort: Math.max(0, gold - available), buyNow, affordablePart: best?.item };
   });
   return { source: slice.label, suggestions };
 }

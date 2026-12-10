@@ -143,7 +143,23 @@ describe('suggestBuild', () => {
     const result = suggestBuild(input({ held: ['magic_wand', 'power_treads', 'pers'], gold: 1500 }));
 
     assert.equal(result?.suggestions[0].buyNow, false);
+    assert.equal(result?.suggestions[0].goldShort, 2400 - 1500);
     assert.equal(result?.suggestions[0].affordablePart, 'claymore');
+  });
+
+  test('an item counts only the gold left after the items above it', () => {
+    const [bfury, yasha, manta] = suggestBuild(input({ held: ['magic_wand', 'power_treads', 'pers'], gold: 2600 }))?.suggestions ?? [];
+
+    assert.deepEqual([bfury.buyNow, bfury.goldShort], [true, 0]);
+    assert.deepEqual([yasha.buyNow, yasha.goldShort, yasha.affordablePart], [false, 2050 - 200, undefined]);
+    assert.deepEqual([manta.buyNow, manta.goldShort], [false, 4650]);
+  });
+
+  test('a held part counts toward the first item that uses it, not again further down', () => {
+    const [yasha, manta] = suggestBuild(input({ held: ['magic_wand', 'power_treads', 'bfury', 'blade_of_alacrity'] }))?.suggestions ?? [];
+
+    assert.equal(yasha.goldNeeded, 2050 - 1000);
+    assert.equal(manta.goldNeeded, 4650);
   });
 
   test('with no part affordable it names none', () => {
