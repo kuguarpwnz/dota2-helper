@@ -1,7 +1,7 @@
 import { isJsonObject } from '../gsi/snapshot.ts';
 import { loadCachedList, type ListSource } from './cached-list.ts';
 
-export type Item = { name: string; displayName: string; cost: number | undefined; image: string };
+export type Item = { id: number; name: string; displayName: string; cost: number | undefined; image: string; components: string[] };
 
 export const ITEMS_URL = 'https://api.opendota.com/api/constants/items';
 export const ITEM_IMAGE_BASE = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/';
@@ -16,13 +16,17 @@ export function parseItems(raw: unknown): Item[] {
   const items: Item[] = [];
   for (const [name, entry] of Object.entries(raw)) {
     if (!SHORT_NAME.test(name) || !isJsonObject(entry)) continue;
-    const { dname: displayName, cost } = entry;
-    if (typeof displayName !== 'string' || displayName === '') continue;
+    const { id, dname: displayName, cost, components } = entry;
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0 || typeof displayName !== 'string' || displayName === '') continue;
     items.push({
+      id,
       name,
       displayName,
       cost: typeof cost === 'number' && Number.isFinite(cost) ? cost : undefined,
       image: itemImage(name),
+      components: Array.isArray(components)
+        ? components.filter((component): component is string => typeof component === 'string' && SHORT_NAME.test(component))
+        : [],
     });
   }
   return items;

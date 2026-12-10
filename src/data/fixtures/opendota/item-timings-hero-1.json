@@ -1,0 +1,37 @@
+[
+  {
+    "hero_id": 1,
+    "item": "bfury",
+    "time": 450,
+    "games": "10",
+    "wins": "6"
+  },
+  {
+    "hero_id": 1,
+    "item": "power_treads",
+    "time": 450,
+    "games": "748",
+    "wins": "373"
+  },
+  {
+    "hero_id": 1,
+    "item": "bfury",
+    "time": 900,
+    "games": "540",
+    "wins": "289"
+  },
+  {
+    "hero_id": 1,
+    "item": "manta",
+    "time": 1200,
+    "games": "289",
+    "wins": "206"
+  },
+  {
+    "hero_id": 1,
+    "item": "black_king_bar",
+    "time": 1800,
+    "games": "35",
+    "wins": "18"
+  }
+]

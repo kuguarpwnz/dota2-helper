@@ -17,6 +17,8 @@ While the app runs, open http://127.0.0.1:38240/debug to see the game state it r
 
 Dota sends the app an update at most once a second. To change that, set `DOTA2_HELPER_GSI_RATE` to a number of seconds from 0.1 to 10 before you start the app, for example `DOTA2_HELPER_GSI_RATE=2 npm start`. Then restart Dota 2 so it reads the new rate.
 
+The app downloads item stats for your hero from OpenDota and saves them. At the start of each match it downloads them again if the saved copy is more than a day old. To change that, set `DOTA2_HELPER_STATS_REFRESH_HOURS` to a number of hours from 1 to 720. A new patch always starts a fresh download, and the app checks for one each time it starts.
+
 ## Open it on your phone
 
 When the app starts, it opens its page in your PC's browser and prints a link and a QR code in the terminal. Your phone must be on the same Wi-Fi as the PC.

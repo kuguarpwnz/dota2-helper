@@ -9,6 +9,7 @@ export const DEBUG_PAGE = `<!doctype html>
 <style>
   body { font: 14px system-ui, sans-serif; margin: 1rem; }
   th { text-align: left; padding-right: 1rem; }
+  td { white-space: pre-line; }
   pre { background: #eee; padding: 0.5rem; overflow: auto; }
 </style>
 </head>
@@ -45,6 +46,7 @@ function render(state) {
     ['Backpack', items && slots(items.backpack)],
     ['Stash', items && slots(items.stash)],
     ['Neutral', items && (items.neutral ?? '-')],
+    ['Stats slices', state.statsSlices.map((slice) => slice.label + ', ' + slice.hero + ', patch ' + slice.patch + ', ' + slice.rows + ' rows, downloaded ' + new Date(slice.fetchedAt).toLocaleString()).join('\\n') || 'none loaded'],
     ['Last post', state.lastPostAt === undefined ? 'never' : Math.round((Date.now() - state.lastPostAt) / 1000) + ' s ago'],
   ];
   fields.replaceChildren(...rows.map(([label, value]) => {
