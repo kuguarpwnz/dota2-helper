@@ -169,7 +169,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Parser tests run on saved STRATZ and OpenDota responses. A response in an unexpected shape fails the parse with a clear message instead of reaching the engine.
+- [ ] Parser tests run on saved STRATZ and OpenDota responses. A response in an unexpected shape fails the parse with a clear message instead of reaching an advisor.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
@@ -179,32 +179,54 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Depends on.** M2 and M4. M3 shows the result.
 
+**Design.** The logic that decides what to buy is not one engine. It is a set of advisors, and each one is written on its own. We can compare them, keep the best one, or show several at once.
+
+- An advisor is one file in `src/advisors/`. It exports an id, a name, a one-line summary, and a `suggest(input)` function.
+- `suggest` is a pure function. Everything it needs arrives in its input, and it returns a ranked list. It never reads the network, files, the clock, or app state. That keeps each advisor apart from the app and from the other advisors, so any advisor can be tested and replayed on its own.
+- The app builds one typed input for all advisors.
+  - It holds your hero and position, the clock, your gold, and the items you own, including Scepter and Shard.
+  - It holds whether you are alive and your buyback cost.
+  - It holds the enemy heroes and their positions.
+  - It holds the hero and item lists, and every statistic that is loaded. Today that is OpenDota, plus STRATZ when you have a token.
+  - An advisor that lacks the data it needs returns fewer suggestions or none, never an error.
+- The output is a list of suggestions. Each one has an item, a one-line reason, its cost, the gold you still need, and either "buy now" or "save for".
+- One registry file lists the advisors. Adding an advisor means one new file and one line in the registry, with no other code changes.
+- Shared helpers live in `src/advisors/shared/`. They cover ownership and components, gold math, the hero threat table, and the counter item map. Advisors may use them and do not have to.
+- The app runs every enabled advisor on each game update. Some advisors fail in one update by throwing, by running longer than 50 ms, or by naming an unknown item. Those advisors are skipped for that update and logged once, and the others still show.
+
 **Build.**
 
-- [ ] Write the engine as one pure function. The input is the game state, the match setup, the item data, the hero statistics, and the counter rules. The output is a ranked list of items, each with a reason, its cost, and the gold you still need.
-- [ ] Rule 1, the timing build. Rank the items that players of your hero and position buy around the current minute. Weight each item by its win rate above the hero's average and by its sample size, and drop items below a minimum sample.
-- [ ] Rule 2, counters. Tag each enemy hero with threats such as evasion, invisibility, illusions, magic burst, physical burst, disables, silences, healing, and mana burn. Weight each threat by the enemy's position, so a position 1 threat counts more than a position 5 threat. Map each threat to its counter items.
-- [ ] Rule 3, fit. Keep a counter item only if players of your hero and position buy it often enough. This rule keeps Assault Cuirass off Crystal Maiden.
-- [ ] Rule 4, ownership. Skip items you own or have built into a bigger item, and count the components you hold toward an item's cost.
-- [ ] Rule 5, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
+- [ ] Write the advisor input and output types, the registry, and the runner that calls every enabled advisor safely.
+- [ ] Shared helper, ownership. Skip items you own or have built into a bigger item, and count the components you hold toward an item's cost.
+- [ ] Shared helper, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
+- [ ] Advisor 1, "Popular now," is the baseline. It ranks the items players of your hero buy around the current minute and skips what you own. Every other advisor must beat it.
+- [ ] Advisor 2, "Stats and counters," follows three rules and uses both shared helpers.
+  - [ ] Rule 1, the timing build. Rank the items that players of your hero and position buy around the current minute. Weight each item by its win rate above the hero's average and by its sample size, and drop items below a minimum sample.
+  - [ ] Rule 2, counters. Tag each enemy hero with threats such as evasion, invisibility, illusions, magic burst, physical burst, disables, silences, healing, and mana burn. Weight each threat by the enemy's position, so a position 1 threat counts more than a position 5 threat. Map each threat to its counter items.
+  - [ ] Rule 3, fit. Keep a counter item only if players of your hero and position buy it often enough. This rule keeps Assault Cuirass off Crystal Maiden.
 - [ ] Build the hero threat table for every hero by hand. A script that guesses threats from OpenDota ability text gives a first draft, and the reference tool's list (MIT licensed) covers about 60 heroes. Review every row, because the script draft is wrong for some heroes. It missed Riki and tagged Enchantress as an illusion hero.
+- [ ] Add `npm run compare -- <recording>`. It replays a recorded match through every advisor and prints their suggestions side by side, once per game minute. This is how we choose the best advisor later.
+- [ ] Let the phone show one advisor or several. A picker on the phone chooses which advisors to show, each as its own short list under its name. The choice is saved like the match setup.
 
 **You see.**
 
-- [ ] During a replayed match, the live view shows three items with one-line reasons. The list changes when your gold, the clock, or your items change.
+- [ ] During a replayed match, the live view shows three items with one-line reasons from the chosen advisor. The list changes when your gold, the clock, or your items change.
+- [ ] Choosing two advisors shows two lists at once, each under its advisor's name.
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Table tests run one scenario each.
+- [ ] Shared contract tests run every registered advisor automatically, so a new advisor gets them for free. An advisor must never suggest an item you own, and must name only known items. It must give a reason for each suggestion, return the same output for the same input, and finish within 50 ms.
+- [ ] The runner keeps showing the other advisors when one throws, runs too long, or names an unknown item.
+- [ ] Table tests for "Stats and counters" run one scenario each.
   - [ ] Sven against Phantom Assassin lists an evasion counter that Sven players buy, such as Monkey King Bar.
   - [ ] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
-  - [ ] An item you own never appears.
   - [ ] A component you hold lowers the gold still needed for its parent item.
-  - [ ] With no STRATZ token, the engine still returns suggestions from OpenDota data and the counter rules.
+  - [ ] With no STRATZ token, both advisors still return suggestions from OpenDota data, and "Stats and counters" still applies the counter rules.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Windows checkpoint. Play a bot match with the phone open. Write down each suggestion and whether it made sense. That list feeds the backlog after the MVP.
+- [ ] Windows checkpoint. Play a bot match with the phone open and both advisors shown. Write down each suggestion, whether it made sense, and which advisor did better. That list feeds the backlog after the MVP.
+- [ ] Run `npm run compare` on that match's recording and keep the output next to the notes.
 
 ## Make the first run work without help (M6)
 
@@ -269,7 +291,7 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 
 **Use OpenDota alone.** OpenDota item popularity has purchase counts by game phase but no win rates and no positions. It stays as the fallback when there is no STRATZ token.
 
-**Rank items by raw win rate.** Players buy luxury items when they are already winning, so raw buyer win rate rewards the wrong items. The engine weights win rate above the hero's average, together with timing and sample size.
+**Rank items by raw win rate.** Players buy luxury items when they are already winning, so raw buyer win rate rewards the wrong items. The "Stats and counters" advisor weights win rate above the hero's average, together with timing and sample size.
 
 ## Appendix C. Risks
 
