@@ -150,8 +150,23 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Depends on.** M0.
 
+**Design.** Each statistics source is a provider. Advisors never see a provider's own format, so providers and advisors can be swapped independently.
+
+- A provider lives in `src/providers/<name>/`. It downloads and caches its own answers, and its adapter turns them into the shared format. Adding a provider means one new folder and one line in the provider registry.
+- The shared format describes item purchases on one hero as a slice.
+  - A slice holds the hero, the patch, the provider's name for reasons, and the download time.
+  - It also holds the position and rank bracket it covers. Either is empty when the provider does not split by it.
+  - Each row holds an item, a game-clock window with a start and an end, a game count, and a win count. The win count is empty when the provider has none.
+- Each adapter maps its provider's time format into windows.
+  - OpenDota's purchase timings come in buckets that end at 7:30, 10:00, 12:00, 15:00, 20:00, 25:00, and 30:00, so the 15:00 row becomes the window from 12:00 to 15:00. The counts fall from one bucket to the next, so the buckets are not running totals.
+  - OpenDota's popularity phases become each phase's clock range. Its source code (`svc/util/queries.ts` in odota/core) counts the purchases in the hero's 100 most recent parsed matches. Start is up to 0:00 for items costing 600 or less. Early is 0:00 to 10:00 for items costing 500 or more. Mid is 10:00 to 25:00 for items costing 1,000 or more. Late is from 25:00 for items costing 2,000 or more. Popularity has no win counts.
+  - STRATZ's `time` becomes windows once its unit is confirmed with a token.
+- The system only loads slices and hands every slice for your hero to every advisor. It never interprets windows and never picks a provider. Reading windows, such as using the one around the current clock, and choosing slices, such as preferring STRATZ for your position and falling back to OpenDota, are advisor decisions.
+- A lint rule stops files in `src/advisors/` from importing `src/providers/`, and stops the reverse.
+
 **Build.**
 
+- [ ] Write the shared slice format, the provider registry, and the lint rule. Move the OpenDota statistics into `src/providers/opendota/` with an adapter.
 - [ ] With your token, run the STRATZ queries by hand before writing any parser. Confirm the field names, the unit of `time`, and the sample sizes for one hero and position in one week. Evidence is the saved responses.
 - [ ] Download the hero and item constants from OpenDota. They have names, image paths, item costs, components, and recipe costs. Cache them on disk and refresh them when OpenDota reports a new patch.
 - [ ] Load hero and item images from the Steam CDN, using the image paths in the OpenDota constants.
@@ -159,7 +174,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - [ ] Download item statistics from STRATZ with `itemStartingPurchase`, `itemFullPurchase`, and `itemBootPurchase`, filtered by hero, position, and rank bracket. Each row has an item, a time, a match count, and a win count. Fetch a hero the first time you play it, and cache the result per hero, position, bracket, and patch.
 - [ ] Send `User-Agent: STRATZ_API` with every STRATZ request, because Cloudflare blocks requests without it.
 - [ ] Show "Data from STRATZ and OpenDota" with links on the settings page. The free STRATZ token terms ask for a link back.
-- [ ] When there is no STRATZ token, fall back to OpenDota. Its item popularity has counts per game phase from pro matches, and its item timings have win rates for items that cost 1,400 gold or more. Neither has positions.
+- [ ] When there is no STRATZ token, fall back to OpenDota. Its item popularity has purchase counts per game phase from the hero's 100 most recent parsed matches, and its item timings have win rates for items that cost 1,400 gold or more. Neither has positions.
 - [ ] Pick your rank bracket from your OpenDota rank, using the account ID from GSI. Map it to the STRATZ bracket groups, Herald and Guardian, Crusader and Archon, Legend and Ancient, or Divine and Immortal. If the profile is private or has no rank, use a bracket setting.
 - [ ] Bundle a small data snapshot in the repository, so the app works offline and the tests never call the network.
 
@@ -170,6 +185,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
 - [ ] Parser tests run on saved STRATZ and OpenDota responses. A response in an unexpected shape fails the parse with a clear message instead of reaching an advisor.
+- [ ] Adapter tests turn saved OpenDota and STRATZ responses into slices and check their windows, counts, positions, and brackets.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
@@ -188,7 +204,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - It holds your hero and position, the clock, your gold, and the items you own, including Scepter and Shard.
   - It holds whether you are alive and your buyback cost.
   - It holds the enemy heroes and their positions.
-  - It holds the hero and item lists, and every statistic that is loaded. Today that is OpenDota, plus STRATZ when you have a token.
+  - It holds the hero and item lists, and every statistics slice loaded for your hero, in the shared format from M4. Today those slices come from OpenDota, plus STRATZ when you have a token.
   - An advisor that lacks the data it needs returns fewer suggestions or none, never an error.
 - The output is a ranked list of up to 10 suggestions. Each one has an item, a score, a one-line reason, its cost, the gold you still need, and either "buy now" or "save for". The runner picks the 3 the phone shows.
 - One registry file lists the advisors. Adding an advisor means one new file and one line in the registry, with no other code changes.
@@ -200,7 +216,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - A run that passes the advisor's time limit is aborted through the signal. The limit defaults to 200 ms, and an AI advisor may ask for up to 60 s.
   - A run that throws, times out, or names an unknown item is dropped and logged once. That advisor keeps its previous list, and the others still show.
 - Lists stay stable, so the phone does not flicker. The runner applies the last three rules below to every advisor, an AI one included.
-  - Rule-based advisors run on every update, about once a second, but their list changes only when something that matters changes. That means you buy or sell an item, your gold crosses an item's cost, the clock reaches the next statistics time window, the enemy setup changes, or you die.
+  - Rule-based advisors run on every update, about once a second, but their list changes only when something that matters to them changes. For example, you buy or sell an item, your gold crosses an item's cost, the enemy setup changes, or you die. An advisor that reads statistics by time window also changes when the clock moves into the next window it uses. How it reads windows is its own logic, and the runner knows nothing about them.
   - Finish what you started. Once you hold a component of an item the phone showed, that item stays on top, marked "Finish", until you complete it. It goes away early only if the advisor drops it from its full list of 10.
   - A new item takes a shown item's place only when it scores at least 15% higher, so near ties do not swap back and forth.
   - The phone redraws a list only when it changes.
