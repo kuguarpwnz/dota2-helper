@@ -1,0 +1,116 @@
+{
+  "data": {
+    "heroStats": {
+      "itemBootPurchase": [
+        {
+          "heroId": 1,
+          "week": 2970,
+          "bracketBasicIds": "UNCALIBRATED",
+          "position": "POSITION_1",
+          "itemId": 63,
+          "instance": 0,
+          "time": 36650878,
+          "timeAverage": 500.346452608156,
+          "matchCount": 73251,
+          "winCount": 34264
+        },
+        {
+          "heroId": 1,
+          "week": 2970,
+          "bracketBasicIds": "UNCALIBRATED",
+          "position": "POSITION_1",
+          "itemId": 29,
+          "instance": 0,
+          "time": 5403518,
+          "timeAverage": 516.39124617737,
+          "matchCount": 10464,
+          "winCount": 4864
+        },
+        {
+          "heroId": 1,
+          "week": 2970,
+          "bracketBasicIds": "UNCALIBRATED",
+          "position": "POSITION_1",
+          "itemId": 931,
+          "instance": 0,
+          "time": 3207,
+          "timeAverage": 3207,
+          "matchCount": 1,
+          "winCount": 1
+        },
+        {
+          "heroId": 1,
+          "week": 2970,
+          "bracketBasicIds": "UNCALIBRATED",
+          "position": "POSITION_1",
+          "itemId": 50,
+          "instance": 0,
+          "time": 298363,
+          "timeAverage": 1462.5637254902,
+          "matchCount": 204,
+          "winCount": 103
+        },
+        {
+          "heroId": 1,
+          "week": 2970,
+          "bracketBasicIds": "UNCALIBRATED",
+          "position": "POSITION_1",
+          "itemId": 220,
+          "instance": 0,
+          "time": 956074,
+          "timeAverage": 3476.63272727273,
+          "matchCount": 275,
+          "winCount": 180
+        },
+        {
+          "heroId": 1,
+          "week": 2970,
+          "bracketBasicIds": "UNCALIBRATED",
+          "position": "POSITION_1",
+          "itemId": 180,
+          "instance": 0,
+          "time": 7251,
+          "timeAverage": 1812.75,
+          "matchCount": 4,
+          "winCount": 3
+        },
+        {
+          "heroId": 1,
+          "week": 2970,
+          "bracketBasicIds": "UNCALIBRATED",
+          "position": "POSITION_1",
+          "itemId": 231,
+          "instance": 0,
+          "time": 2091,
+          "timeAverage": 2091,
+          "matchCount": 1,
+          "winCount": 0
+        },
+        {
+          "heroId": 1,
+          "week": 2970,
+          "bracketBasicIds": "UNCALIBRATED",
+          "position": "POSITION_1",
+          "itemId": 214,
+          "instance": 0,
+          "time": 5093,
+          "timeAverage": 1697.66666666667,
+          "matchCount": 3,
+          "winCount": 2
+        },
+        {
+          "heroId": 1,
+          "week": 2970,
+          "bracketBasicIds": "UNCALIBRATED",
+          "position": "POSITION_1",
+          "itemId": 48,
+          "instance": 0,
+          "time": 6554351,
+          "timeAverage": 3087.30617051342,
+          "matchCount": 2123,
+          "winCount": 1351
+        }
+      ]
+    }
+  }
+}

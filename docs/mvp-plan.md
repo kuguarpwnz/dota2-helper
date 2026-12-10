@@ -24,7 +24,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - [x] Decision 1, the launch option. Dota sends GSI data only when its launch options contain `-gamestateintegration`, and that setting lives in Steam, not in the config file. The default is to detect the missing option and show the exact steps with a copy button. The alternative is a button that writes the option into Steam's `localconfig.vdf` for you, which works only while Steam is closed. You accepted the default in chat on 2026-12-09.
 - [x] Decision 2, the app window. The default is a page in your normal browser on the PC, opened at startup, plus a QR code in the terminal. The alternative is a desktop window app such as Electron. You accepted the default in chat on 2026-12-09.
 - [x] Decision 3, how you start it. The default for the MVP is `npm start` from the cloned repo, with Node.js 24 or later installed. A single packaged `.exe` comes after the MVP. You accepted the default in chat on 2026-12-09.
-- [ ] Create a free STRATZ API token by signing in at stratz.com with Steam. Evidence is one successful query in M4.
+- [x] Create a free STRATZ API token by signing in at stratz.com with Steam. Evidence is one successful query in M4.
 
 ### Run the milestones in order
 
@@ -160,14 +160,14 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - Each adapter maps its provider's time format into windows.
   - OpenDota's purchase timings come in buckets that end at 7:30, 10:00, 12:00, 15:00, 20:00, 25:00, and 30:00, so the 15:00 row becomes the window from 12:00 to 15:00. The counts fall from one bucket to the next, so the buckets are not running totals.
   - OpenDota's popularity phases become each phase's clock range. Its source code (`svc/util/queries.ts` in odota/core) counts the purchases in the hero's 100 most recent parsed matches. Start is up to 0:00 for items costing 600 or less. Early is 0:00 to 10:00 for items costing 500 or more. Mid is 10:00 to 25:00 for items costing 1,000 or more. Late is from 25:00 for items costing 2,000 or more. Popularity has no win counts.
-  - STRATZ's `time` becomes windows once its unit is confirmed with a token.
+  - STRATZ's `itemFullPurchase` has one row per item and game minute. The app reads the row for minute 14 as the window from 14:00 to 15:00. `itemBootPurchase` has no minute rows. Its `time` is the total purchase time in seconds over its matches, and `timeAverage` is the mean. `itemStartingPurchase` has no time, so it covers the window up to 0:00.
 - The system only loads slices and hands every slice for your hero to every algorithm. It never interprets windows. Algorithms never know which provider a slice came from. They choose slices by what each one covers, such as preferring a slice for your position and rank and falling back to one for all positions, and they read windows in their own way. Swapping or adding a provider changes no algorithm.
 - A lint rule stops files in `src/algorithms/` from importing `src/providers/`, and stops the reverse.
 
 **Build.**
 
 - [ ] Write the shared slice format, the provider registry, and the lint rule. Move the OpenDota statistics into `src/providers/opendota/` with an adapter.
-- [ ] With your token, run the STRATZ queries by hand before writing any parser. Confirm the field names, the unit of `time`, and the sample sizes for one hero and position in one week. Evidence is the saved responses.
+- [x] With your token, run the STRATZ queries by hand before writing any parser. Confirm the field names, the unit of `time`, and the sample sizes for one hero and position in one week. Evidence is the saved responses in `src/data/fixtures/stratz/`, next to the queries that produced them.
 - [ ] Download the hero and item constants from OpenDota. They have names, image paths, item costs, components, and recipe costs. Cache them on disk and refresh them when OpenDota reports a new patch.
 - [ ] Load hero and item images from the Steam CDN, using the image paths in the OpenDota constants.
 - [ ] Add a settings field for the STRATZ token. The token stays on this machine.
@@ -305,7 +305,15 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 
 **STRATZ needs a token for every request.** Measured. Without a `User-Agent` header, Cloudflare answers 403 with a challenge page. With `User-Agent: STRATZ_API`, the request reaches STRATZ, which answers 403 and asks for a bearer token. Schema introspection gets the same answer.
 
-**The STRATZ item queries take hero, position, and bracket.** Read in code from open-source projects, one dated November 2026. `itemFullPurchase` takes `heroId`, `week`, `bracketBasicIds`, `positionIds`, `minTime`, and `maxTime`, and returns `itemId`, `time`, `matchCount`, and `winCount`. Positions are `POSITION_1` to `POSITION_5`. Unproven until you have a token.
+**The STRATZ item queries take hero, position, and bracket.** Measured with your token on 2026-12-10, for Anti-Mage carry.
+
+- `itemFullPurchase`, `itemStartingPurchase`, and `itemBootPurchase` sit under `heroStats`. Each takes `heroId`, `week`, `bracketBasicIds`, and `positionIds`, and `itemFullPurchase` also takes `minTime`, `maxTime`, and `matchLimit`.
+- Rows carry `itemId`, `instance`, `matchCount`, and `winCount`. Full and boot rows also carry `time`, and boot rows carry `timeAverage`.
+- Brackets are `HERALD_GUARDIAN`, `CRUSADER_ARCHON`, `LEGEND_ANCIENT`, and `DIVINE_IMMORTAL`, plus `UNCALIBRATED`, `FILTERED`, and `ALL`. Positions are `POSITION_1` to `POSITION_5`, plus `UNKNOWN`, `FILTERED`, and `ALL`.
+- Without `week`, an answer covers the latest week. `week` counts whole weeks since January 1, 1970, so week 2970 ran from December 3 to December 10, 2026.
+- Each row repeats the position asked for, but its bracket always reads `UNCALIBRATED`. The app keeps the bracket it asked for instead of reading it back.
+- The samples are large. For Anti-Mage carry in Legend and Ancient in week 2970, 68,301 matches start with Quelling Blade and 73,251 buy Power Treads. Battle Fury's busiest minute, 14, has 13,502 matches. All ranks together have 2.5 times as many purchases.
+- Late items show higher win rates, 61% for Eye of Skadi against 47% for Battle Fury, most likely because only longer, winning games reach them. Algorithms must not read that as a better item.
 
 **OpenDota has item costs and recipes but no position data.** Measured. The item constants hold 522 items with cost, components, and category. Of the built items, 87 cost their components plus a recipe, and 36 cost exactly their components. Item popularity is counts only, from the hero's 100 most recent parsed matches. Item timings have win rates without positions, and small samples, such as 12 games for one item at one time.
 
@@ -315,7 +323,7 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 
 **Item and hero images load from the Steam CDN.** Measured. The image paths in the OpenDota constants work on `cdn.steamstatic.com`.
 
-**Still unproven.** The GSI data from a real match as a player, which M2 records. The Windows Firewall prompt, which M3 records. The STRATZ field names, time unit, and sample sizes, which M4 checks with your token. The Linux Steam folders on a real machine.
+**Still unproven.** The GSI data from a real match as a player, which M2 records. The Windows Firewall prompt, which M3 records. The Linux Steam folders on a real machine.
 
 ## Appendix B. Alternatives rejected
 
