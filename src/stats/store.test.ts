@@ -30,6 +30,14 @@ const slice = (fetchedAt: number): StatsSlice => ({
   rows: [],
 });
 
+const UNUSED_CONTEXT = {
+  dir,
+  items: [],
+  fetchJson: () => Promise.reject(new Error('unused')),
+  postJson: () => Promise.reject(new Error('unused')),
+  refreshAfterMs: DAY,
+};
+
 const ANSWERS = new Map<string, unknown>([
   [popularityUrl(1), POPULARITY],
   [timingsUrl(1), TIMINGS],
@@ -52,15 +60,16 @@ describe('createStatsStore', () => {
         dir,
         items: parseItems(FIXTURE_ITEMS),
         fetchJson: (url) => (fetched.push(url), Promise.resolve(ANSWERS.get(url))),
+        postJson: () => Promise.reject(new Error('unused')),
         refreshAfterMs: DAY,
       },
       heroName: () => 'Anti-Mage',
       log: (line) => lines.push(line),
     });
 
-    await Promise.all([store.request(1), store.request(1)]);
+    await Promise.all([store.request(1, undefined), store.request(1, undefined)]);
     store.recheck();
-    await store.request(1);
+    await store.request(1, undefined);
 
     assert.deepEqual(store.slices(1).map((slice) => slice.id), ['opendota/item-timings', 'opendota/item-popularity']);
     assert.deepEqual(store.loaded(), store.slices(1));
@@ -80,22 +89,46 @@ describe('createStatsStore', () => {
     const store = createStatsStore({
       providers: [slow],
       patch: '7.42',
-      context: { dir, items: [], fetchJson: () => Promise.reject(new Error('unused')), refreshAfterMs: DAY },
+      context: UNUSED_CONTEXT,
       heroName: () => 'Anti-Mage',
       log: () => {},
     });
 
-    const first = store.request(1);
+    const first = store.request(1, undefined);
     answers[0]?.({ slices: [slice(1)], fetched: true });
     await first;
-    await store.request(1);
+    await store.request(1, undefined);
     store.recheck();
-    const second = store.request(1);
+    const second = store.request(1, undefined);
 
     assert.equal(answers.length, 2);
     assert.deepEqual(store.slices(1), [slice(1)]);
     answers[1]?.({ slices: [slice(2)], fetched: true });
     await second;
+    assert.deepEqual(store.slices(1), [slice(2)]);
+  });
+
+  test('a provider loads again for a new position, and only once the load in flight has answered', async () => {
+    const answers: ((result: ProviderResult) => void)[] = [];
+    const asked: (number | undefined)[] = [];
+    const byPosition: StatsProvider = {
+      id: 'by-position',
+      name: 'By position',
+      load: ({ position }) => (asked.push(position), new Promise((resolve) => answers.push(resolve))),
+    };
+    const store = createStatsStore({ providers: [byPosition], patch: '7.42', context: UNUSED_CONTEXT, heroName: () => 'Anti-Mage', log: () => {} });
+
+    const first = store.request(1, undefined);
+    const whileLoading = store.request(1, 1);
+    answers[0]?.({ slices: [slice(1)], fetched: true });
+    await Promise.all([first, whileLoading]);
+    const second = store.request(1, 1);
+    await store.request(1, 1);
+    answers[1]?.({ slices: [slice(2)], fetched: true });
+    await second;
+    await store.request(1, 1);
+
+    assert.deepEqual(asked, [undefined, 1]);
     assert.deepEqual(store.slices(1), [slice(2)]);
   });
 });
