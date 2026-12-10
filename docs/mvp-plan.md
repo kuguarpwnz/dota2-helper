@@ -312,6 +312,7 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 - Brackets are `HERALD_GUARDIAN`, `CRUSADER_ARCHON`, `LEGEND_ANCIENT`, and `DIVINE_IMMORTAL`, plus `UNCALIBRATED`, `FILTERED`, and `ALL`. Positions are `POSITION_1` to `POSITION_5`, plus `UNKNOWN`, `FILTERED`, and `ALL`.
 - Without `week`, an answer covers the latest week. `week` counts whole weeks since January 1, 1970, so week 2970 ran from December 3 to December 10, 2026.
 - Each row repeats the position asked for, but its bracket always reads `UNCALIBRATED`. The app keeps the bracket it asked for instead of reading it back.
+- `itemFullPurchase` and `itemStartingPurchase` leave out rows under about 250 matches. For an item bought at scattered minutes that hides most of its matches. Anti-Mage's Moon Shard showed 2,181 matches instead of 6,559. `itemFullPurchase` takes `matchLimit: 0` to keep every row, and the app sends it. `itemStartingPurchase` has no such setting, so starting items bought in under about 250 matches a week stay out.
 - The samples are large. For Anti-Mage carry in Legend and Ancient in week 2970, 68,301 matches start with Quelling Blade and 73,251 buy Power Treads. Battle Fury's busiest minute, 14, has 13,502 matches. All ranks together have 2.5 times as many purchases.
 - Late items show higher win rates, 61% for Eye of Skadi against 47% for Battle Fury, most likely because only longer, winning games reach them. Algorithms must not read that as a better item.
 

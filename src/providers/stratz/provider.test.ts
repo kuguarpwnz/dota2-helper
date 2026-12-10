@@ -1,0 +1,113 @@
+import { after, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import FIXTURE_ITEMS from '../../data/fixtures/opendota/items.json' with { type: 'json' };
+import { parseItems } from '../../data/items.ts';
+import { saveStratzToken, STRATZ_URL } from '../../data/stratz.ts';
+import type { ProviderContext } from '../../stats/provider.ts';
+import { ANTI_MAGE_CARRY } from './fixture.ts';
+import { ITEM_PURCHASES_QUERY, REJECTED_SAVED_TOKEN, stratz } from './provider.ts';
+
+const TOKEN = 'test-token-not-real-0123456789';
+const now = 1_800_000_000_000;
+const SIX_HOURS = 6 * 60 * 60 * 1000;
+const dirs: string[] = [];
+after(() => {
+  for (const dir of dirs) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function tempDir({ token = true } = {}): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dota2-helper-stratz-test-'));
+  dirs.push(dir);
+  if (token) saveStratzToken(dir, TOKEN);
+  return dir;
+}
+
+type Post = { url: string; body: unknown; headers: Record<string, string> };
+type Reply = Awaited<ReturnType<ProviderContext['postJson']>>;
+
+function context(dir: string, posts: Post[], reply: Reply | Error, at = now): ProviderContext {
+  return {
+    dir,
+    items: parseItems(FIXTURE_ITEMS),
+    fetchJson: () => Promise.reject(new Error('STRATZ never uses GET')),
+    postJson: (url, body, headers) => (posts.push({ url, body, headers }), reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply)),
+    now: at,
+    refreshAfterMs: SIX_HOURS,
+  };
+}
+
+const OK: Reply = { status: 200, json: ANTI_MAGE_CARRY };
+
+describe('stratz.load', () => {
+  test('without a token it loads nothing and asks STRATZ nothing', async () => {
+    const posts: Post[] = [];
+
+    assert.deepEqual(await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, context(tempDir({ token: false }), posts, OK)), {
+      slices: [],
+      fetched: false,
+    });
+    assert.equal(posts.length, 0);
+  });
+
+  test('asks once for the hero and position with the token, then reads the saved answer', async () => {
+    const dir = tempDir();
+    const posts: Post[] = [];
+
+    const first = await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, context(dir, posts, OK));
+    const again = await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, context(dir, posts, new Error('offline'), now + 1000));
+
+    assert.ok('slices' in first && 'slices' in again);
+    assert.equal(first.fetched, true);
+    assert.equal(again.fetched, false);
+    assert.deepEqual(again.slices, first.slices);
+    assert.deepEqual(posts, [
+      {
+        url: STRATZ_URL,
+        body: { query: ITEM_PURCHASES_QUERY, variables: { heroId: 1, positionIds: ['POSITION_1'] } },
+        headers: { authorization: `Bearer ${TOKEN}`, 'user-agent': 'STRATZ_API' },
+      },
+    ]);
+    const saved = fs.readdirSync(path.join(dir, 'item-stats', 'stratz', '7.42'));
+    assert.deepEqual(saved, ['1-position-1.json']);
+    assert.ok(!fs.readFileSync(path.join(dir, 'item-stats', 'stratz', '7.42', saved[0]), 'utf8').includes(TOKEN));
+  });
+
+  test('with no position picked it asks for every position and saves that answer apart', async () => {
+    const dir = tempDir();
+    const posts: Post[] = [];
+
+    const result = await stratz.load({ heroId: 1, patch: '7.42' }, context(dir, posts, OK));
+
+    assert.ok('slices' in result);
+    assert.equal(result.slices[0].position, undefined);
+    assert.deepEqual((posts[0].body as { variables: unknown }).variables, { heroId: 1, positionIds: null });
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'item-stats', 'stratz', '7.42')), ['1-any.json']);
+  });
+
+  test('a failed refresh keeps the saved answer and says why', async () => {
+    const dir = tempDir();
+    await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, context(dir, [], OK));
+
+    const stale = await stratz.load({ heroId: 1, patch: '7.42', position: 1 }, context(dir, [], new Error('offline'), now + SIX_HOURS));
+
+    assert.ok('slices' in stale);
+    assert.equal(stale.slices.length, 1);
+    assert.equal(stale.refreshError, 'offline');
+  });
+
+  test('says when STRATZ rejects the token, answers an error, or is blocked by Cloudflare', async () => {
+    const load = (reply: Reply) => stratz.load({ heroId: 1, patch: '7.42', position: 1 }, context(tempDir(), [], reply));
+
+    assert.deepEqual(await load({ status: 403, json: { message: 'Forbidden' } }), { error: REJECTED_SAVED_TOKEN });
+    assert.deepEqual(await load({ status: 403, json: undefined }), { error: 'STRATZ answered 403.' });
+    assert.deepEqual(await load({ status: 200, json: { errors: [{ message: 'Field "time" not found' }] } }), {
+      error: 'STRATZ answered with an error: Field "time" not found',
+    });
+    assert.deepEqual(await load({ status: 200, json: { data: {} } }), {
+      error: 'STRATZ answered in an unexpected shape: data.heroStats is missing or not an object.',
+    });
+  });
+});

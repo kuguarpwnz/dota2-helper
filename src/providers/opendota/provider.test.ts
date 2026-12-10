@@ -41,6 +41,7 @@ const context = (dir: string, fetchJson: ProviderContext['fetchJson'], at = now)
   dir,
   items: ITEMS,
   fetchJson,
+  postJson: () => Promise.reject(new Error('OpenDota never posts')),
   now: at,
   refreshAfterMs: SIX_HOURS,
 });

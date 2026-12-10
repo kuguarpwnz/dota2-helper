@@ -17,6 +17,8 @@ import { REJECTED_TOKEN, type TokenCheck } from './data/stratz.ts';
 import type { MatchState } from './gsi/match.ts';
 import type { MatchSetup, SetupAction } from './match-setup/match-setup.ts';
 import { popularityUrl, timingsUrl } from './providers/opendota/provider.ts';
+import { ANTI_MAGE_CARRY } from './providers/stratz/fixture.ts';
+import { ITEM_PURCHASES_QUERY } from './providers/stratz/provider.ts';
 import { replayRecording } from './gsi/replay.ts';
 import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
@@ -798,5 +800,45 @@ describe('item stats', () => {
     await post(app.port, gsiPost('B', token));
     assert.equal(fetched.filter((url) => url === popularityUrl(1)).length, 2);
     assert.deepEqual(app.statsSlices(1), []);
+  });
+
+  test('with a STRATZ token, Anti-Mage loads for every position, then again for the position you pick, and the token never reaches a log', async () => {
+    const asked: unknown[] = [];
+    const postJson: Host['postJson'] = (_url, body, headers) => {
+      if (headers.authorization !== `Bearer ${NEW_TOKEN}`) return Promise.resolve(STRATZ_REJECTS);
+      const { query, variables } = body as { query: string; variables?: { positionIds: unknown } };
+      if (query !== ITEM_PURCHASES_QUERY) return Promise.resolve(STRATZ_WORKS);
+      asked.push(variables?.positionIds);
+      return Promise.resolve({ status: 200, json: ANTI_MAGE_CARRY });
+    };
+    const answers = new Map<string, unknown>([
+      ...OPENDOTA,
+      [PATCH_URL, PATCHES],
+      [ITEMS_URL, FIXTURE_ITEMS],
+      [popularityUrl(1), POPULARITY],
+      [timingsUrl(1), TIMINGS],
+    ]);
+    const { app, uiKey, token, lines } = await start({ postJson, fetchJson: (url) => Promise.resolve(answers.get(url)) });
+    const cookie = await cookieFor(app.uiPort, uiKey);
+    const stratzSlice = () => app.statsSlices(1).find((slice) => slice.id === 'stratz/item-purchases');
+    const loaded = () => lines.filter((line) => line === 'Loaded item stats for Anti-Mage from STRATZ (patch 7.42).').length;
+
+    await post(app.port, gsiPost('A', token));
+    await until(() => app.statsSlices(1).length > 0);
+    assert.equal(app.statsSlices(1).length, 2, 'OpenDota loaded');
+    assert.equal(stratzSlice(), undefined, 'no token yet, so no STRATZ slice');
+
+    tokenReply(await postToken(app.uiPort, cookie, { token: NEW_TOKEN }));
+    await until(() => loaded() === 1);
+    assert.equal(stratzSlice()?.position, undefined);
+
+    assert.equal((await postSetup(app.uiPort, cookie, { kind: 'set-my-position', position: 1 })).status, 200);
+    await until(() => loaded() === 2);
+    assert.equal(stratzSlice()?.position, 1);
+    await post(app.port, gsiPost('A', token));
+
+    assert.deepEqual(asked, [null, ['POSITION_1']]);
+    assert.ok(stratzSlice()?.rows.some((row) => row.item === 'bfury' && row.window.from === 14 * 60));
+    assert.ok(lines.every((line) => !line.includes(NEW_TOKEN)));
   });
 });

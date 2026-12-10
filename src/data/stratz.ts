@@ -8,9 +8,12 @@ export type StratzStatus = { saved: boolean; check: Exclude<TokenCheck, 'rejecte
 export const REJECTED_TOKEN = 'STRATZ rejected this token, so it was not saved. Copy it again from the API page.';
 
 export const STRATZ_URL = 'https://api.stratz.com/graphql';
-export const STRATZ_USER_AGENT = 'STRATZ_API';
+const STRATZ_USER_AGENT = 'STRATZ_API';
 const TOKEN_FILE = 'stratz-token';
 const TOKEN_PATTERN = /^[A-Za-z0-9._-]{20,4096}$/;
+
+// Cloudflare blocks requests to STRATZ that lack this User-Agent.
+export const stratzHeaders = (token: string) => ({ authorization: `Bearer ${token}`, 'user-agent': STRATZ_USER_AGENT });
 
 export function parseStratzToken(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
@@ -38,7 +41,7 @@ export function removeStratzToken(dir: string): void {
 export async function checkStratzToken(postJson: Host['postJson'], token: string): Promise<TokenCheck> {
   let reply: Awaited<ReturnType<Host['postJson']>>;
   try {
-    reply = await postJson(STRATZ_URL, { query: '{ __typename }' }, { authorization: `Bearer ${token}`, 'user-agent': STRATZ_USER_AGENT });
+    reply = await postJson(STRATZ_URL, { query: '{ __typename }' }, stratzHeaders(token));
   } catch {
     return 'unreachable';
   }

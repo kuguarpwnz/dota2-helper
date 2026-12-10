@@ -70,7 +70,7 @@ export async function startApp(options: {
       : createStatsStore({
           providers: PROVIDERS,
           patch,
-          context: { dir: dataDir, items, fetchJson: host.fetchJson, refreshAfterMs: hoursToMs(statsRefresh.hours) },
+          context: { dir: dataDir, items, fetchJson: host.fetchJson, postJson: host.postJson, refreshAfterMs: hoursToMs(statsRefresh.hours) },
           heroName,
           log,
         });
@@ -80,10 +80,15 @@ export async function startApp(options: {
   let stratz: StratzStatus = { saved: readStratzToken(dataDir) !== undefined, check: undefined, checkedAt: undefined };
   let pageHtml = '';
 
+  const requestStats = () => {
+    const heroId = match.snapshot?.hero?.id;
+    if (heroId !== undefined && heroIds.has(heroId)) void stats?.request(heroId, matchSetup.myPosition ?? undefined);
+  };
   const changeMatchSetup = (next: MatchSetup) => {
     if (next === matchSetup) return;
     matchSetup = next;
     fs.writeFileSync(setupPath, JSON.stringify(matchSetup));
+    requestStats();
   };
 
   const ui = await startUiServer({
@@ -102,12 +107,16 @@ export async function startApp(options: {
       if (next === undefined) {
         removeStratzToken(dataDir);
         stratz = { saved: false, check: undefined, checkedAt: undefined };
+        stats?.recheck();
+        requestStats();
         return { stratz };
       }
       const check = await checkStratzToken(host.postJson, next);
       if (check === 'rejected') return { error: REJECTED_TOKEN };
       saveStratzToken(dataDir, next);
       stratz = { saved: true, check, checkedAt: Date.now() };
+      stats?.recheck();
+      requestStats();
       return { stratz };
     },
   });
@@ -141,8 +150,7 @@ export async function startApp(options: {
         stats?.recheck();
       }
     }
-    const heroId = snapshot.hero?.id;
-    if (heroId !== undefined && heroIds.has(heroId)) void stats?.request(heroId);
+    requestStats();
     ui.publish();
     send(res, 200);
   }
@@ -155,6 +163,7 @@ export async function startApp(options: {
     const statsSlices = (stats?.loaded() ?? []).map((slice) => ({
       label: slice.label,
       hero: heroName(slice.heroId),
+      position: slice.position,
       patch: slice.patch,
       rows: slice.rows.length,
       fetchedAt: slice.fetchedAt,
