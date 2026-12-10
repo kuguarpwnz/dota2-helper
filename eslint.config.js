@@ -24,6 +24,38 @@ export default defineConfig(
     },
   },
   {
+    files: ['src/advisors/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/providers', '**/providers/**'],
+              message: 'Advisors read only the shared slices in src/stats/, never a provider.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/providers/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/advisors', '**/advisors/**'],
+              message: 'Providers hand slices to the stats store and never know about advisors.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.js'],
     extends: [tseslint.configs.disableTypeChecked],
   },

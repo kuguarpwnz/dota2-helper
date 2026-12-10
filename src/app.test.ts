@@ -7,7 +7,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { startApp, type App } from './app.ts';
 import { HEROES_URL, type Hero } from './data/heroes.ts';
-import { popularityUrl, timingsUrl } from './data/item-stats.ts';
 import { ITEMS_URL, type Item } from './data/items.ts';
 import { PATCH_URL } from './data/patch.ts';
 import POPULARITY from './data/fixtures/opendota/item-popularity-hero-1.json' with { type: 'json' };
@@ -16,6 +15,7 @@ import PATCHES from './data/fixtures/opendota/patch.json' with { type: 'json' };
 import FIXTURE_ITEMS from './data/fixtures/opendota/items.json' with { type: 'json' };
 import type { MatchState } from './gsi/match.ts';
 import type { MatchSetup, SetupAction } from './match-setup/match-setup.ts';
+import { popularityUrl, timingsUrl } from './providers/opendota/provider.ts';
 import { replayRecording } from './gsi/replay.ts';
 import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
@@ -574,9 +574,13 @@ describe('item stats', () => {
     assert.equal(fetched.filter((url) => url === popularityUrl(1)).length, 1);
     assert.equal(fetched.filter((url) => url === timingsUrl(1)).length, 1);
     assert.equal(lines.filter((line) => line === loadedLine).length, 1);
-    assert.equal(app.itemStats(1)?.popularity.mid[1].item, 'bfury');
-    const state = JSON.parse((await request(app.port, { path: '/debug/state' })).body) as { itemStats: unknown };
-    assert.deepEqual(state.itemStats, [{ hero: 'Anti-Mage', patch: '7.42', source: 'opendota', fetchedAt: app.itemStats(1)?.fetchedAt }]);
+    const slices = app.statsSlices(1);
+    assert.deepEqual(slices.map((slice) => slice.id), ['opendota/item-timings', 'opendota/item-popularity']);
+    const state = JSON.parse((await request(app.port, { path: '/debug/state' })).body) as { statsSlices: unknown };
+    assert.deepEqual(state.statsSlices, [
+      { label: 'OpenDota item timings', hero: 'Anti-Mage', patch: '7.42', rows: 5, fetchedAt: slices[0].fetchedAt },
+      { label: 'OpenDota item popularity', hero: 'Anti-Mage', patch: '7.42', rows: 16, fetchedAt: slices[1].fetchedAt },
+    ]);
   });
 
   test('a failed download logs one line and retries in the next match, not on every post', async () => {
@@ -594,6 +598,6 @@ describe('item stats', () => {
 
     await post(app.port, gsiPost('B', token));
     assert.equal(fetched.filter((url) => url === popularityUrl(1)).length, 2);
-    assert.equal(app.itemStats(1), undefined);
+    assert.deepEqual(app.statsSlices(1), []);
   });
 });
