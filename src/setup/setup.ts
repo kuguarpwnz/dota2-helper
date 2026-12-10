@@ -30,43 +30,66 @@ export function runSetup(host: Host, gsiRateSeconds = DEFAULT_GSI_RATE_SECONDS):
   return { kind: ready ? 'ready' : 'launch-option-missing', dota, configPath: config.path, configChanged: config.changed };
 }
 
-type Describers = { [K in SetupStatus['kind']]: (status: Extract<SetupStatus, { kind: K }>) => string[] };
+// status says what the app found. steps say what to do about it, in order, and note adds a caveat to the steps.
+export type SetupReport = { status: [label: string, value: string][]; steps: string[]; note: string | undefined };
 
-const restartHint = (configChanged: boolean) =>
-  configChanged ? ['If Dota 2 is already running, restart it so it loads the new config.'] : [];
+type Describers = { [K in SetupStatus['kind']]: (status: Extract<SetupStatus, { kind: K }>) => SetupReport };
+
+const LAUNCH_OPTION = '-gamestateintegration';
+const RESTART_APP = 'Restart this app.';
 
 const DESCRIBERS: Describers = {
-  'steam-not-found': ({ searched }) => [
-    'Steam was not found.',
-    ...searched.map((dir) => `Searched ${dir}`),
-  ],
-  'dota-not-installed': ({ steamRoots }) => [
-    ...steamRoots.map((root) => `Steam was found at ${root}`),
-    'Dota 2 is not installed in any Steam library.',
-  ],
-  'config-write-failed': ({ dota, reason }) => [
-    `Dota 2 was found at ${dota.libraryPath}`,
-    `Could not write the Game State Integration config to ${dota.gsiDir}`,
-    `Reason: ${reason}`,
-  ],
-  'launch-option-missing': ({ dota, configPath, configChanged }) => [
-    `Dota 2 was found at ${dota.libraryPath}`,
-    `Game State Integration config is at ${configPath}`,
-    ...restartHint(configChanged),
-    'Dota 2 is missing the -gamestateintegration launch option.',
-    'In Steam, right-click Dota 2 and choose Properties.',
-    'Add -gamestateintegration to Launch Options, then start Dota 2.',
-    "This check reads Steam's saved settings, so an option you just added can show as missing until Steam saves them.",
-  ],
-  ready: ({ dota, configPath, configChanged }) => [
-    `Dota 2 was found at ${dota.libraryPath}`,
-    `Game State Integration config is at ${configPath}`,
-    ...restartHint(configChanged),
-    'Dota 2 is ready to send its game state.',
-  ],
+  'steam-not-found': ({ searched }) => ({
+    status: [['Steam', 'Not found'], ...searched.map((dir): [string, string] => ['Searched', dir])],
+    steps: ['Install Steam and Dota 2.', RESTART_APP],
+    note: undefined,
+  }),
+  'dota-not-installed': ({ steamRoots }) => ({
+    status: [...steamRoots.map((root): [string, string] => ['Steam', root]), ['Dota 2', 'Not installed']],
+    steps: ['Install Dota 2 in Steam.', RESTART_APP],
+    note: undefined,
+  }),
+  'config-write-failed': ({ dota, reason }) => ({
+    status: [
+      ['Dota 2', dota.libraryPath],
+      ['GSI config', `Could not write to ${dota.gsiDir}: ${reason}`],
+    ],
+    steps: ['Make sure that folder exists and can be written to.', RESTART_APP],
+    note: undefined,
+  }),
+  'launch-option-missing': ({ dota, configPath, configChanged }) => ({
+    status: [
+      ['Dota 2', dota.libraryPath],
+      ['GSI config', configPath],
+      ['Launch option', `${LAUNCH_OPTION} is missing`],
+    ],
+    steps: [
+      'In Steam, right-click Dota 2 and choose Properties.',
+      `Add ${LAUNCH_OPTION} to Launch Options.`,
+      configChanged ? 'Start Dota 2. If it is already running, restart it.' : 'Start Dota 2.',
+    ],
+    note: "The app reads Steam's saved settings, so an option you just added can show as missing until Steam saves them.",
+  }),
+  ready: ({ dota, configPath, configChanged }) => ({
+    status: [
+      ['Dota 2', dota.libraryPath],
+      ['GSI config', configPath],
+      ['Launch option', `${LAUNCH_OPTION} is set`],
+    ],
+    steps: configChanged ? ['If Dota 2 is already running, restart it so it loads the new config.'] : [],
+    note: undefined,
+  }),
 };
 
-export function describeSetup(status: SetupStatus): string[] {
-  const describe = DESCRIBERS[status.kind] as (status: SetupStatus) => string[];
+export function describeSetup(status: SetupStatus): SetupReport {
+  const describe = DESCRIBERS[status.kind] as (status: SetupStatus) => SetupReport;
   return describe(status);
+}
+
+export function setupLogLines({ status, steps, note }: SetupReport): string[] {
+  return [
+    ...status.map(([label, value]) => `${label}: ${value}`),
+    ...(steps.length === 0 ? [] : ['To do:', ...steps.map((step, i) => `  ${i + 1}. ${step}`)]),
+    ...(note === undefined ? [] : [note]),
+  ];
 }

@@ -150,12 +150,13 @@ const inProgress = {
 };
 
 describe('startApp', () => {
-  test('with no Steam, logs the startup line, the steam-not-found lines, and the debug URL', async () => {
+  test('with no Steam, logs the startup line, the steam-not-found status and steps, and the debug URL', async () => {
     const { app, host, lines } = await start();
 
     assert.match(lines[0], /^dota2-helper \d+\.\d+\.\d+ started on darwin, Node v\d+/);
-    assert.equal(lines[1], 'Steam was not found.');
-    assert.equal(lines[2], `Searched ${path.join(host.homeDir, 'Library', 'Application Support', 'Steam')}`);
+    assert.equal(lines[1], 'Steam: Not found');
+    assert.equal(lines[2], `Searched: ${path.join(host.homeDir, 'Library', 'Application Support', 'Steam')}`);
+    assert.deepEqual(lines.slice(3, 6), ['To do:', '  1. Install Steam and Dota 2.', '  2. Restart this app.']);
     assert.ok(lines.includes(`Debug page: http://127.0.0.1:${app.port}/debug`));
   });
 
@@ -322,7 +323,8 @@ describe('phone page', () => {
       "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.steamstatic.com",
     );
     assert.match(page.body, /<h1>dota2-helper<\/h1>/);
-    assert.match(page.body, /Steam was not found\./);
+    assert.match(page.body, /<dt>Steam<\/dt><dd>Not found<\/dd>/);
+    assert.match(page.body, /<h3>To do<\/h3><ol><li>Install Steam and Dota 2\.<\/li>/);
     assert.doesNotMatch(page.body, /(src|href)="https?:/);
     assert.equal((await request(app.uiPort, { path: '/', cookie: `dota2_helper_key=${uiKey.slice(1)}0` })).status, 401);
     assert.equal((await request(app.uiPort, { path: '/debug', cookie })).status, 404);

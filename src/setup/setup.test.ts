@@ -7,7 +7,7 @@ import { appDataDir } from './app-data.ts';
 import { GSI_CONFIG_FILE, GSI_RATE_ENV, parseGsiRate } from './gsi-config.ts';
 import type { Host } from './host.ts';
 import { checkLaunchOptions } from './launch-options.ts';
-import { describeSetup, runSetup, type SetupStatus } from './setup.ts';
+import { describeSetup, runSetup, setupLogLines, type SetupStatus } from './setup.ts';
 import { parseVdf, vdfGet } from './vdf.ts';
 
 const tempDirs: string[] = [];
@@ -178,7 +178,7 @@ describe('runSetup', () => {
     const status = runSetup(fakeHost(home));
 
     assert.deepEqual(status, { kind: 'steam-not-found', searched: [macSteamRoot(home)] });
-    assert.ok(describeSetup(status).some((line) => line.includes(macSteamRoot(home))));
+    assert.deepEqual(describeSetup(status).status, [['Steam', 'Not found'], ['Searched', macSteamRoot(home)]]);
   });
 
   test('running twice keeps the token and config bytes and reports no change', () => {
@@ -235,17 +235,37 @@ describe('runSetup', () => {
     assert.ok(status.reason.length > 0);
   });
 
-  test('adds a restart line only when the config changed', () => {
+  test('a missing launch option shows in the status, and the steps say how to add it, with a restart only after a config change', () => {
     const { host } = macWithDota('-novid');
-    const restart = (lines: string[]) => lines.some((line) => line.includes('restart'));
+    const restart = (steps: string[]) => steps.some((step) => step.includes('restart'));
 
-    const first = runSetup(host);
-    const second = runSetup(host);
+    const first = describeSetup(runSetup(host));
+    const second = describeSetup(runSetup(host));
 
-    assert.equal(first.kind, 'launch-option-missing');
-    assert.equal(restart(describeSetup(first)), true);
-    assert.equal(restart(describeSetup(second)), false);
-    assert.ok(describeSetup(second).some((line) => line.includes('-gamestateintegration')));
+    assert.deepEqual(first.status.at(-1), ['Launch option', '-gamestateintegration is missing']);
+    assert.equal(first.steps[1], 'Add -gamestateintegration to Launch Options.');
+    assert.equal(restart(first.steps), true);
+    assert.equal(restart(second.steps), false);
+    assert.equal(second.steps.length, 3);
+    assert.notEqual(second.note, undefined);
+  });
+
+  test('ready shows only status, plus a restart step after a config change', () => {
+    const { host } = macWithDota('-gamestateintegration');
+
+    const first = describeSetup(runSetup(host));
+    const second = describeSetup(runSetup(host));
+
+    assert.deepEqual(first.status.at(-1), ['Launch option', '-gamestateintegration is set']);
+    assert.equal(first.steps.length, 1);
+    assert.deepEqual(second.steps, []);
+  });
+
+  test('the log lists the status, then numbered steps under To do', () => {
+    const report = { status: [['Dota 2', 'F:/games/steam']] as [string, string][], steps: ['First.', 'Second.'], note: 'Note.' };
+
+    assert.deepEqual(setupLogLines(report), ['Dota 2: F:/games/steam', 'To do:', '  1. First.', '  2. Second.', 'Note.']);
+    assert.deepEqual(setupLogLines({ ...report, steps: [], note: undefined }), ['Dota 2: F:/games/steam']);
   });
 });
 
