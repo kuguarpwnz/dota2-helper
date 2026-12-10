@@ -323,8 +323,8 @@ describe('phone page', () => {
       "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.steamstatic.com",
     );
     assert.match(page.body, /<h1>dota2-helper<\/h1>/);
-    assert.match(page.body, /<dt>Steam<\/dt><dd>Not found<\/dd>/);
-    assert.match(page.body, /<h3>To do<\/h3><ol><li>Install Steam and Dota 2\.<\/li>/);
+    assert.match(page.body, /<section id="onboarding" hidden>/);
+    assert.match(page.body, /<div id="onb-find-dota" hidden>/);
     assert.doesNotMatch(page.body, /(src|href)="https?:/);
     assert.equal((await request(app.uiPort, { path: '/', cookie: `dota2_helper_key=${uiKey.slice(1)}0` })).status, 401);
     assert.equal((await request(app.uiPort, { path: '/debug', cookie })).status, 404);
@@ -345,6 +345,10 @@ describe('phone page', () => {
     assert.equal(first.match.phase, 'no-game');
     assert.deepEqual(first.setup, { myPosition: null, enemies: [] });
     assert.equal(typeof first.serverTime, 'number');
+    assert.ok(first.onboarding);
+    assert.equal(first.onboarding.step, 'find-dota');
+    assert.deepEqual(first.onboarding.report.status[0], ['Steam', 'Not found']);
+    assert.deepEqual(first.onboarding.report.steps, ['Install Steam and Dota 2.', 'Restart this app.']);
 
     assert.equal((await post(app.port, { ...inProgress, auth: { token } })).status, 200);
     const second = await events.next();

@@ -9,11 +9,12 @@ import { parseStratzToken, type StratzStatus } from '../data/stratz.ts';
 import type { MatchState } from '../gsi/match.ts';
 import { isJsonObject } from '../gsi/snapshot.ts';
 import { parseSetupAction, type MatchSetup, type SetupAction } from '../match-setup/match-setup.ts';
+import { parseOnboardingAction, type Onboarding, type OnboardingAction } from '../onboarding/onboarding.ts';
 import { readBody } from '../read-body.ts';
 import { PAGE_CSP } from './page.ts';
 
 // The build is undefined until your hero and its item stats are known.
-export type CurrentState = { match: MatchState; setup: MatchSetup; stratz: StratzStatus; build: BuildSuggestions | undefined };
+export type CurrentState = { match: MatchState; setup: MatchSetup; stratz: StratzStatus; build: BuildSuggestions | undefined; onboarding: Onboarding };
 export type PageState = CurrentState & { serverTime: number };
 export type UiServer = { port: number; publish(): void; close(): Promise<void> };
 
@@ -22,6 +23,7 @@ const COOKIE_NAME = 'dota2_helper_key';
 const HEARTBEAT_MS = 10_000;
 const MAX_SETUP_BODY_BYTES = 16 * 1024;
 const MAX_TOKEN_BODY_BYTES = 8 * 1024;
+const MAX_ONBOARDING_BODY_BYTES = 1024;
 const BAD_TOKEN = 'That does not look like a STRATZ token. Copy it again from stratz.com/api.';
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
 const JSON_TYPE = 'application/json';
@@ -34,6 +36,7 @@ const ROUTES = new Set([
   'POST /setup',
   'POST /stratz-token',
   'DELETE /stratz-token',
+  'POST /onboarding',
 ]);
 
 const UNAUTHORIZED_PAGE = `<!doctype html>
@@ -54,6 +57,9 @@ export async function startUiServer(options: {
   current: () => CurrentState;
   changeSetup: (action: SetupAction) => { setup: MatchSetup } | { error: string };
   setStratzToken: (token: string | undefined) => Promise<{ stratz: StratzStatus } | { error: string }>;
+  onboardingAction: (action: OnboardingAction) => void;
+  // True when a remote (non-PC) address opened the page, for the first time.
+  onRemotePageOpen: () => boolean;
 }): Promise<UiServer> {
   const key = Buffer.from(options.key);
   const heroesJson = JSON.stringify(options.heroes);
@@ -94,6 +100,18 @@ export async function startUiServer(options: {
     sendJson(res, 'setup' in result ? 200 : 400, result);
   }
 
+  async function handleOnboarding(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (!isJsonRequest(req)) return send(res, 415);
+    if (!isSameOrigin(req.headers.origin, req.headers.host)) return send(res, 403);
+    const body = await readBody(req, MAX_ONBOARDING_BODY_BYTES);
+    if (body === undefined) return send(res, 413);
+    const action = parseOnboardingAction(parseJson(body.toString('utf8')));
+    if (action === undefined) return sendJson(res, 400, { error: 'The app did not understand that action.' });
+    options.onboardingAction(action);
+    broadcast();
+    sendJson(res, 200, { ok: true });
+  }
+
   async function handleStratzToken(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     if (!isSameOrigin(req.headers.origin, req.headers.host)) return send(res, 403);
     let token: string | undefined;
@@ -125,6 +143,7 @@ export async function startUiServer(options: {
     if (!isKey(cookieValue(req.headers.cookie, COOKIE_NAME))) return send(res, 401, UNAUTHORIZED_PAGE, HTML);
     switch (route) {
       case 'GET /events':
+        if (!isLoopback(req.socket.remoteAddress) && options.onRemotePageOpen()) broadcast();
         return openStream(res);
       case 'GET /heroes.json':
         return send(res, 200, heroesJson, LIST_HEADERS);
@@ -132,6 +151,8 @@ export async function startUiServer(options: {
         return send(res, 200, itemsJson, LIST_HEADERS);
       case 'POST /setup':
         return void handleSetup(req, res).catch(() => send(res, 500));
+      case 'POST /onboarding':
+        return void handleOnboarding(req, res).catch(() => send(res, 500));
       case 'POST /stratz-token':
       case 'DELETE /stratz-token':
         return void handleStratzToken(req, res).catch(() => send(res, 500));
@@ -159,6 +180,10 @@ export async function startUiServer(options: {
 
 function isJsonRequest(req: http.IncomingMessage): boolean {
   return req.headers['content-type']?.split(';')[0].trim().toLowerCase() === JSON_TYPE;
+}
+
+function isLoopback(address: string | undefined): boolean {
+  return address === '127.0.0.1' || address === '::1' || address === '::ffff:127.0.0.1';
 }
 
 function isSameOrigin(origin: string | undefined, host: string | undefined): boolean {
