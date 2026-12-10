@@ -1,9 +1,10 @@
+import type { SetupReport } from '../setup/setup.ts';
 import { ITEM_IMAGE_BASE } from '../data/items.ts';
 
 export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.steamstatic.com";
 
 export type PageContent = {
-  setupLines: string[];
+  setupReport: SetupReport;
   setupReady: boolean;
   phone: { url: string; qrSvg: string } | undefined;
 };
@@ -32,6 +33,12 @@ const SETTINGS_DIALOG = `<dialog id="settings" aria-labelledby="settings-title" 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
+function setupSteps({ steps, note }: SetupReport): string {
+  if (steps.length === 0) return '';
+  const items = steps.map((step) => `<li>${escapeHtml(step)}</li>`).join('');
+  return `<h3>To do</h3><ol>${items}</ol>${note === undefined ? '' : `<p class="setup-note muted">${escapeHtml(note)}</p>`}`;
+}
+
 function connectPanel(phone: PageContent['phone']): string {
   if (phone === undefined) {
     return '<p>No network address found, so only this PC can open the app.</p>';
@@ -42,7 +49,7 @@ function connectPanel(phone: PageContent['phone']): string {
 <p>On Android, Chrome may ask to connect to nearby devices. Tap Continue, then Allow, then reload the page.</p>`;
 }
 
-export function renderPage({ setupLines, setupReady, phone }: PageContent): string {
+export function renderPage({ setupReport, setupReady, phone }: PageContent): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -116,6 +123,8 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
   .small-slots .slot { width: 42px; height: 31px; }
   #backpack .slot { opacity: 0.55; }
   #connect { display: none; }
+  #setup ol { margin: 0; padding-left: 1.25rem; }
+  .setup-note { margin: 0.5rem 0 0; font-size: 0.875rem; }
   #build-list { list-style: none; margin: 0; padding: 0; }
   .build-item { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 0 0.6rem; align-items: center; padding: 0.4rem 0; border-top: 1px solid #2a2e35; }
   .build-item:first-child { border-top: 0; }
@@ -224,7 +233,8 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
   </div>
   <section id="setup" data-ready="${setupReady}">
     <h2>Setup</h2>
-    <ul>${setupLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+    <dl>${setupReport.status.map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`).join('')}</dl>
+    ${setupSteps(setupReport)}
   </section>
 </main>
 ${SETTINGS_DIALOG}

@@ -21,7 +21,7 @@ import { readBody } from './read-body.ts';
 import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
 import { GSI_RATE_ENV, parseGsiRate } from './setup/gsi-config.ts';
-import { describeSetup, runSetup } from './setup/setup.ts';
+import { describeSetup, runSetup, setupLogLines } from './setup/setup.ts';
 import type { StatsSlice } from './stats/slice.ts';
 import { hoursToMs, parseStatsRefreshHours, STATS_REFRESH_ENV } from './stats/refresh.ts';
 import { createStatsStore } from './stats/store.ts';
@@ -53,8 +53,8 @@ export async function startApp(options: {
   const statsRefresh = parseStatsRefreshHours(host.env[STATS_REFRESH_ENV]);
   if (statsRefresh.warning !== undefined) log(statsRefresh.warning);
   const setup = runSetup(host, gsiRate.seconds);
-  const setupLines = describeSetup(setup);
-  for (const line of setupLines) log(line);
+  const setupReport = describeSetup(setup);
+  for (const line of setupLogLines(setupReport)) log(line);
   const dataDir = appDataDir(host);
   const token = Buffer.from(ensureSecret(dataDir, 'gsi-token'));
   const uiKey = ensureSecret(dataDir, 'ui-key');
@@ -233,7 +233,7 @@ export async function startApp(options: {
     }
   }
   const pageContent = {
-    setupLines,
+    setupReport,
     setupReady: setup.kind === 'ready',
     phone: phoneUrl === undefined ? undefined : { url: phoneUrl, qrSvg: await QRCode.toString(phoneUrl, { type: 'svg' }) },
   };
