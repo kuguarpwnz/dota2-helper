@@ -6,7 +6,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { startApp, type App } from './app.ts';
-import type { Hero } from './data/heroes.ts';
+import { HEROES_URL, type Hero } from './data/heroes.ts';
+import { ITEMS_URL, type Item } from './data/items.ts';
 import type { MatchState } from './gsi/match.ts';
 import type { MatchSetup, SetupAction } from './match-setup/match-setup.ts';
 import { replayRecording } from './gsi/replay.ts';
@@ -22,6 +23,15 @@ const OPENDOTA_HEROES = {
   '3': { id: 3, name: 'npc_dota_hero_bane', localized_name: 'Bane', aliases: [] },
   '5': { id: 5, name: 'npc_dota_hero_crystal_maiden', localized_name: 'Crystal Maiden', aliases: ['cm'] },
 };
+
+const OPENDOTA_ITEMS = {
+  power_treads: { dname: 'Power Treads', cost: 1400 },
+  recipe_bracer: { dname: 'Recipe: Bracer', cost: 210 },
+};
+const OPENDOTA = new Map<string, unknown>([
+  [HEROES_URL, OPENDOTA_HEROES],
+  [ITEMS_URL, OPENDOTA_ITEMS],
+]);
 
 after(async () => {
   for (const cleanup of cleanups.reverse()) await cleanup();
@@ -48,7 +58,7 @@ async function start(
     readWindowsSteamPath: () => undefined,
     openUrl: (url) => opened.push(url),
     networkInterfaces: () => options.interfaces ?? {},
-    fetchJson: () => Promise.resolve(OPENDOTA_HEROES),
+    fetchJson: (url) => Promise.resolve(OPENDOTA.get(url)),
   };
   const lines: string[] = [];
   const recordTo = options.record ? path.join(home, 'recordings') : undefined;
@@ -373,6 +383,7 @@ describe('phone page', () => {
   });
 });
 
+const ITEM_ICONS = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/';
 const JSON_HEADERS = { 'content-type': 'application/json' };
 
 function postSetup(uiPort: number, cookie: string | undefined, action: unknown, headers: http.OutgoingHttpHeaders = JSON_HEADERS) {
@@ -464,10 +475,22 @@ describe('match setup', () => {
     assert.equal((await request(app.uiPort, { path: '/heroes.json' })).status, 401);
     const reply = await request(app.uiPort, { path: '/heroes.json', cookie: await cookieFor(app.uiPort, uiKey) });
     assert.equal(reply.status, 200);
-    assert.equal(reply.headers['cache-control'], 'max-age=3600');
+    assert.equal(reply.headers['cache-control'], 'no-cache');
     const heroes = JSON.parse(reply.body) as Hero[];
     assert.deepEqual(heroes.map((hero) => hero.displayName), ['Anti-Mage', 'Axe', 'Bane', 'Crystal Maiden']);
     assert.match(heroes[0].image, /^https:\/\/cdn\.cloudflare\.steamstatic\.com\/.+\/antimage\.png$/);
+  });
+
+  test('/items.json needs the cookie and lists the items with display names, costs, and icons', async () => {
+    const { app, uiKey } = await start();
+
+    assert.equal((await request(app.uiPort, { path: '/items.json' })).status, 401);
+    const reply = await request(app.uiPort, { path: '/items.json', cookie: await cookieFor(app.uiPort, uiKey) });
+    assert.equal(reply.status, 200);
+    assert.deepEqual(JSON.parse(reply.body) as Item[], [
+      { name: 'power_treads', displayName: 'Power Treads', cost: 1400, image: `${ITEM_ICONS}power_treads.png` },
+      { name: 'recipe_bracer', displayName: 'Recipe: Bracer', cost: 210, image: `${ITEM_ICONS}recipe.png` },
+    ]);
   });
 
   test('a GSI post with a new match ID clears the enemies and keeps your position', async () => {

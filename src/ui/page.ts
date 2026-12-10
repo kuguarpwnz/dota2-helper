@@ -1,3 +1,5 @@
+import { ITEM_IMAGE_BASE } from '../data/items.ts';
+
 export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.cloudflare.steamstatic.com";
 
 export type PageContent = {
@@ -41,6 +43,30 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
   dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; }
   dt { color: #9aa4b1; }
   dd { margin: 0; }
+  .hero-line { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; }
+  .hero-line img { width: 64px; height: 36px; object-fit: cover; border-radius: 4px; background: #2a2e35; flex: none; }
+  .hero-text { min-width: 0; flex: 1; }
+  .hero-name { font-weight: 600; }
+  .muted { color: #9aa4b1; }
+  .dead { flex: none; font-size: 0.8125rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 999px; background: #8a2a2a; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem; margin-bottom: 0.75rem; }
+  .stat { background: #121417; border-radius: 6px; padding: 0.35rem 0.6rem; }
+  .stat span { display: block; }
+  .stat .label { font-size: 0.75rem; color: #9aa4b1; }
+  .stat .value { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .items { margin-top: 0.75rem; }
+  .item-row { display: flex; align-items: flex-start; gap: 0.75rem; }
+  .inventory { display: grid; grid-template-columns: repeat(3, 60px); gap: 4px; }
+  .slot { width: 60px; height: 44px; border-radius: 4px; background: #121417; border: 1px solid #2a2e35; overflow: hidden; }
+  .slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .extras { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .slot.neutral { width: 44px; border-radius: 50%; }
+  .aghs { display: flex; gap: 4px; }
+  .aghs img { width: 30px; height: 22px; object-fit: cover; border-radius: 3px; opacity: 0.4; filter: grayscale(1); }
+  .aghs img.owned { opacity: 1; filter: none; }
+  .small-slots { display: flex; gap: 4px; margin-top: 4px; }
+  .small-slots .slot { width: 42px; height: 31px; }
+  #backpack .slot { opacity: 0.55; }
   #connect { display: none; }
   [hidden] { display: none !important; }
   h3 { font-size: 0.875rem; margin: 0.75rem 0 0.375rem; color: #9aa4b1; font-weight: 600; }
@@ -79,7 +105,32 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
 <main>
   <section>
     <h2>Live</h2>
+    <div id="hero-line" class="hero-line" hidden>
+      <img id="hero-portrait" alt="" hidden>
+      <div class="hero-text"><span id="hero-name" class="hero-name"></span> <span id="hero-level" class="muted"></span></div>
+      <span id="dead" class="dead" hidden></span>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="label">Clock</span><span id="stat-clock" class="value">-</span></div>
+      <div class="stat"><span class="label">Gold</span><span id="stat-gold" class="value">-</span></div>
+      <div class="stat"><span class="label">Net worth</span><span id="stat-net-worth" class="value">-</span></div>
+      <div class="stat"><span class="label">GPM</span><span id="stat-gpm" class="value">-</span></div>
+    </div>
     <dl id="live"></dl>
+    <div id="items" class="items" hidden>
+      <div class="item-row">
+        <div id="inventory" class="inventory"></div>
+        <div class="extras">
+          <div id="neutral" class="slot neutral"></div>
+          <div class="aghs"><img id="scepter" alt=""><img id="shard" alt=""></div>
+        </div>
+      </div>
+      <div id="backpack" class="small-slots"></div>
+      <div id="stash-row" hidden>
+        <h3>Stash</h3>
+        <div id="stash" class="small-slots"></div>
+      </div>
+    </div>
   </section>
   <section id="match-setup">
     <h2>Match setup</h2>
@@ -111,8 +162,25 @@ const ERROR_MS = 4000;
 const MAX_ENEMIES = 5;
 const POSITIONS = [1, 2, 3, 4, 5];
 const MY_POSITION_LABELS = ['1 Carry', '2 Mid', '3 Offlane', '4 Soft support', '5 Hard support'];
+const ITEM_IMAGE_BASE = ${JSON.stringify(ITEM_IMAGE_BASE)};
 const badge = document.getElementById('badge');
 const live = document.getElementById('live');
+const heroLine = document.getElementById('hero-line');
+const heroPortrait = document.getElementById('hero-portrait');
+const heroName = document.getElementById('hero-name');
+const heroLevel = document.getElementById('hero-level');
+const deadTag = document.getElementById('dead');
+const stats = {
+  clock: document.getElementById('stat-clock'),
+  gold: document.getElementById('stat-gold'),
+  netWorth: document.getElementById('stat-net-worth'),
+  gpm: document.getElementById('stat-gpm'),
+};
+const itemsBlock = document.getElementById('items');
+const neutralSlot = document.getElementById('neutral');
+const scepter = document.getElementById('scepter');
+const shard = document.getElementById('shard');
+const stashRow = document.getElementById('stash-row');
 const setup = document.getElementById('setup');
 const setupError = document.getElementById('setup-error');
 const myPosition = document.getElementById('my-position');
@@ -129,6 +197,8 @@ let heroes;
 let heroesById = new Map();
 let heroTiles = [];
 let heroesRequested = false;
+let itemsByName = new Map();
+let itemsRequested = false;
 let renderedSetupKey;
 let errorTimer;
 
@@ -141,6 +211,83 @@ function clock(seconds) {
   if (seconds === undefined) return undefined;
   const abs = Math.abs(seconds);
   return (seconds < 0 ? '-' : '') + Math.floor(abs / 60) + ':' + String(Math.floor(abs % 60)).padStart(2, '0');
+}
+
+function number(value) {
+  return value === undefined ? undefined : value.toLocaleString('en-US');
+}
+
+function setSrc(img, src) {
+  if (img.getAttribute('src') !== src) img.src = src;
+}
+
+function itemInfo(name) {
+  return itemsByName.get(name) ?? {
+    displayName: name.replaceAll('_', ' '),
+    image: ITEM_IMAGE_BASE + (name.startsWith('recipe_') ? 'recipe' : name) + '.png',
+  };
+}
+
+function slots(id, count) {
+  const nodes = Array.from({ length: count }, () => element('div', 'slot'));
+  document.getElementById(id).replaceChildren(...nodes);
+  return nodes;
+}
+
+const inventorySlots = slots('inventory', 6);
+const backpackSlots = slots('backpack', 3);
+const stashSlots = slots('stash', 6);
+
+function setIcon(img, name, label) {
+  const info = itemInfo(name);
+  setSrc(img, info.image);
+  img.alt = label ?? info.displayName;
+  img.title = label ?? info.displayName;
+}
+
+function setSlot(slot, name) {
+  if (name === null) {
+    slot.replaceChildren();
+    return;
+  }
+  const img = slot.firstElementChild ?? slot.appendChild(element('img'));
+  setIcon(img, name);
+}
+
+function setAghanim(img, name, owned) {
+  img.classList.toggle('owned', owned === true);
+  setIcon(img, name, itemInfo(name).displayName + (owned === true ? ': owned' : ': not owned'));
+}
+
+function renderHero(hero) {
+  heroLine.hidden = !hero;
+  if (!hero) return;
+  const known = heroesById.get(hero.id);
+  heroPortrait.hidden = !known;
+  if (known) setSrc(heroPortrait, known.image);
+  heroName.textContent = known ? known.displayName : hero.name.replaceAll('_', ' ');
+  heroLevel.textContent = 'level ' + hero.level;
+  deadTag.hidden = hero.alive;
+  deadTag.textContent = hero.respawnSeconds > 0 ? 'Dead, ' + hero.respawnSeconds + ' s' : 'Dead';
+}
+
+function renderItems(items, hero) {
+  itemsBlock.hidden = !items;
+  if (!items) return;
+  items.inventory.forEach((name, i) => setSlot(inventorySlots[i], name));
+  items.backpack.forEach((name, i) => setSlot(backpackSlots[i], name));
+  items.stash.forEach((name, i) => setSlot(stashSlots[i], name));
+  stashRow.hidden = items.stash.every((name) => name === null);
+  setSlot(neutralSlot, items.neutral);
+  setAghanim(scepter, 'ultimate_scepter', hero?.hasScepter);
+  setAghanim(shard, 'aghanims_shard', hero?.hasShard);
+}
+
+function buyback(hero) {
+  if (hero?.buybackCost === undefined) return undefined;
+  const cost = number(hero.buybackCost) + ' gold';
+  if (hero.buybackCooldown === undefined) return cost;
+  return cost + (hero.buybackCooldown > 0 ? ', cooldown ' + clock(hero.buybackCooldown) : ', ready');
 }
 
 function showError(text) {
@@ -260,7 +407,19 @@ async function loadHeroList() {
   heroesById = new Map(heroes.map((hero) => [hero.id, hero]));
   buildHeroGrid();
   renderedSetupKey = undefined;
-  renderSetup(latest);
+  render(latest);
+}
+
+async function loadItemList() {
+  try {
+    const response = await fetch('/items.json');
+    if (!response.ok) throw new Error('status ' + response.status);
+    itemsByName = new Map((await response.json()).map((item) => [item.name, item]));
+  } catch {
+    itemsRequested = false;
+    return;
+  }
+  render(latest);
 }
 
 clearEnemies.onclick = () => sendAction({ kind: 'clear-enemies' });
@@ -278,14 +437,18 @@ function render(state) {
   else setBadge('waiting', 'Waiting for Dota 2');
   setup.classList.toggle('needed', !recent && setup.dataset.ready !== 'true');
   const s = match.snapshot ?? {};
+  renderHero(s.hero);
+  stats.clock.textContent = clock(s.clockTime) ?? '-';
+  stats.gold.textContent = number(s.gold) ?? '-';
+  stats.netWorth.textContent = number(s.netWorth) ?? '-';
+  stats.gpm.textContent = number(s.gpm) ?? '-';
   const rows = [
     ['Phase', match.phase.replaceAll('-', ' ')],
-    ['Clock', clock(s.clockTime)],
-    ['Hero', s.hero && s.hero.name + ', level ' + s.hero.level],
-    ['Gold', s.gold],
     ['Score', s.score && s.score.kills + ' / ' + s.score.deaths + ' / ' + s.score.assists],
     ['LH / DN', s.score && s.score.lastHits + ' / ' + s.score.denies],
   ];
+  const buybackText = buyback(s.hero);
+  if (buybackText !== undefined) rows.push(['Buyback', buybackText]);
   live.replaceChildren(...rows.flatMap(([label, value]) => {
     const dt = document.createElement('dt');
     const dd = document.createElement('dd');
@@ -293,10 +456,15 @@ function render(state) {
     dd.textContent = value ?? '-';
     return [dt, dd];
   }));
+  renderItems(s.items, s.hero);
   renderSetup(state);
   if (!heroesRequested) {
     heroesRequested = true;
     loadHeroList();
+  }
+  if (!itemsRequested) {
+    itemsRequested = true;
+    loadItemList();
   }
 }
 

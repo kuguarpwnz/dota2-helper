@@ -8,7 +8,8 @@ test('maps a full in-progress post', () => {
     map: { matchid: '8123456789', clock_time: 754, game_state: 'DOTA_GAMERULES_STATE_GAME_IN_PROGRESS' },
     player: { accountid: '39734273', steamid: '76561198000000001', name: 'someone', team_name: 'dire', gold: 812, gpm: 455, net_worth: 6420,
       kills: 3, deaths: 5, assists: 9, last_hits: 140, denies: 12 },
-    hero: { id: 1, name: 'npc_dota_hero_antimage', level: 11, alive: false },
+    hero: { id: 1, name: 'npc_dota_hero_antimage', level: 11, alive: false, respawn_seconds: 23, buyback_cost: 1180,
+      buyback_cooldown: 0, aghanims_scepter: false, aghanims_shard: true },
     items: {
       slot0: { name: 'item_power_treads' },
       slot1: { name: 'item_bfury' },
@@ -26,7 +27,17 @@ test('maps a full in-progress post', () => {
     clockTime: 754,
     accountId: '39734273',
     team: 'dire',
-    hero: { id: 1, name: 'antimage', level: 11, alive: false },
+    hero: {
+      id: 1,
+      name: 'antimage',
+      level: 11,
+      alive: false,
+      respawnSeconds: 23,
+      buybackCost: 1180,
+      buybackCooldown: 0,
+      hasScepter: false,
+      hasShard: true,
+    },
     gold: 812,
     netWorth: 6420,
     gpm: 455,
@@ -76,6 +87,25 @@ test('an unknown game_state and odd field types become undefined', () => {
   assert.equal(snapshot.hero, undefined);
   assert.equal(snapshot.items, undefined);
   assert.equal(parseGsiPost({ map: { game_state: 'constructor' } }).phase, undefined);
+});
+
+test('wrong types in the respawn, buyback, and Aghanim fields become undefined and keep the hero', () => {
+  const { hero } = parseGsiPost({
+    hero: { id: 1, name: 'npc_dota_hero_antimage', level: 4, alive: true, respawn_seconds: '12', buyback_cost: null,
+      buyback_cooldown: '0', aghanims_scepter: 1, aghanims_shard: 'true' },
+  });
+
+  assert.deepEqual(hero, {
+    id: 1,
+    name: 'antimage',
+    level: 4,
+    alive: true,
+    respawnSeconds: undefined,
+    buybackCost: undefined,
+    buybackCooldown: undefined,
+    hasScepter: undefined,
+    hasShard: undefined,
+  });
 });
 
 test('a body that is not an object throws GsiParseError', () => {
