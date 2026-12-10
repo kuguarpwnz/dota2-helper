@@ -6,7 +6,10 @@ export type PageContent = {
   setupLines: string[];
   setupReady: boolean;
   phone: { url: string; qrSvg: string } | undefined;
+  onPc: boolean;
 };
+
+const STRATZ_SECTION = '<section id="stratz"><h2>STRATZ token</h2></section>';
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -21,7 +24,7 @@ function connectPanel(phone: PageContent['phone']): string {
 <p>On Android, Chrome may ask to connect to nearby devices. Tap Continue, then Allow, then reload the page.</p>`;
 }
 
-export function renderPage({ setupLines, setupReady, phone }: PageContent): string {
+export function renderPage({ setupLines, setupReady, phone, onPc }: PageContent): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -81,11 +84,17 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
   .enemy .name { grid-area: name; }
   .enemy .remove { grid-area: remove; padding: 0.2rem 0.6rem; }
   #clear-enemies { margin-top: 0.5rem; }
-  #hero-search { width: 100%; font: inherit; color: inherit; background: #121417; border: 1px solid #3a3f47; border-radius: 6px; padding: 0.5rem 0.6rem; }
+  a { color: #7fb4ff; }
+  #hero-search, #stratz-input { width: 100%; font: inherit; color: inherit; background: #121417; border: 1px solid #3a3f47; border-radius: 6px; padding: 0.5rem 0.6rem; }
   #hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 0.375rem; margin-top: 0.5rem; }
   .tile { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.25rem; font-size: 0.75rem; line-height: 1.2; min-width: 0; }
   .tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #121417; }
-  #setup-error { margin: 0 0 0.5rem; padding: 0.4rem 0.6rem; border-radius: 6px; background: #8a2a2a; }
+  #stratz ol { margin: 0.5rem 0; padding-left: 1.25rem; }
+  #stratz form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  #stratz-input { flex: 1; width: auto; min-width: 12rem; }
+  #stratz .credit { margin: 0.75rem 0 0; font-size: 0.875rem; color: #9aa4b1; }
+  #stratz-status { margin: 0; }
+  #setup-error, #stratz-error { margin: 0 0 0.5rem; padding: 0.4rem 0.6rem; border-radius: 6px; background: #8a2a2a; }
   .qr svg { width: 240px; height: 240px; display: block; }
   .url { font-family: ui-monospace, monospace; font-size: 0.875rem; }
   @media (max-width: 899px) {
@@ -93,7 +102,8 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
   }
   @media (min-width: 900px) {
     main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; gap: 0 1rem; align-items: start; }
-    #connect { display: block; grid-row: 1 / span 3; grid-column: 2; }
+    #side { grid-row: 1 / span 3; grid-column: 2; }
+    #connect { display: block; }
   }
 </style>
 </head>
@@ -147,10 +157,13 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
       <div id="hero-grid"></div>
     </div>
   </section>
-  <section id="connect">
-    <h2>Connect your phone</h2>
-    ${connectPanel(phone)}
-  </section>
+  <div id="side">
+    <section id="connect">
+      <h2>Connect your phone</h2>
+      ${connectPanel(phone)}
+    </section>
+    ${onPc ? STRATZ_SECTION : ''}
+  </div>
   <section id="setup" data-ready="${setupReady}">
     <h2>Setup</h2>
     <ul>${setupLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
@@ -191,6 +204,7 @@ const heroesUnavailable = document.getElementById('heroes-unavailable');
 const addEnemy = document.getElementById('add-enemy');
 const search = document.getElementById('hero-search');
 const heroGrid = document.getElementById('hero-grid');
+const stratzSection = document.getElementById('stratz');
 
 let latest;
 let heroes;
@@ -422,6 +436,92 @@ async function loadItemList() {
   render(latest);
 }
 
+function link(href, text) {
+  const anchor = element('a', '', text);
+  anchor.href = href;
+  anchor.target = '_blank';
+  anchor.rel = 'noopener';
+  return anchor;
+}
+
+function buildStratz() {
+  const status = element('p');
+  status.id = 'stratz-status';
+  const error = element('p');
+  error.id = 'stratz-error';
+  error.setAttribute('role', 'alert');
+  error.hidden = true;
+  const openApi = element('li', '', 'Open the ');
+  openApi.append(link('https://stratz.com/api', 'API page'), ' and copy your token.');
+  const steps = element('ol');
+  steps.append(element('li', '', 'Sign in at stratz.com with Steam.'), openApi, element('li', '', 'Paste it below and press Save.'));
+  const input = element('input');
+  input.id = 'stratz-input';
+  input.type = 'password';
+  input.autocomplete = 'off';
+  input.setAttribute('aria-label', 'STRATZ token');
+  const save = element('button', '', 'Save');
+  save.type = 'submit';
+  const remove = element('button', '', 'Remove');
+  remove.type = 'button';
+  remove.hidden = true;
+  const form = element('form');
+  form.append(input, save, remove);
+  const credit = element('p', 'credit', 'Data from ');
+  credit.append(link('https://stratz.com', 'STRATZ'), ' and ', link('https://www.opendota.com', 'OpenDota'));
+  stratzSection.append(status, error, steps, form, credit);
+  const view = { status, error, input, save, remove };
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    sendStratz(view, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: input.value }) });
+  };
+  remove.onclick = () => sendStratz(view, { method: 'DELETE' });
+  return view;
+}
+
+function stratzLine(stratz) {
+  if (stratz.check === 'rejected') return 'STRATZ rejected this token. Copy it again from stratz.com/api.';
+  if (!stratz.saved) return 'No token yet. The app uses OpenDota stats.';
+  if (stratz.check === 'works') {
+    const time = new Date(stratz.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return 'Token saved and works (checked ' + time + ').';
+  }
+  if (stratz.check === 'unreachable') return 'Token saved. STRATZ could not be reached to check it.';
+  return 'Token saved.';
+}
+
+function renderStratz(view, stratz) {
+  view.status.textContent = stratzLine(stratz);
+  view.remove.hidden = !stratz.saved;
+}
+
+async function sendStratz(view, init) {
+  view.error.hidden = true;
+  view.save.disabled = true;
+  view.remove.disabled = true;
+  if (init.method === 'POST') view.save.textContent = 'Checking\u2026';
+  try {
+    const response = await fetch('/stratz-token', init);
+    const body = await response.json().catch(() => ({}));
+    if (response.ok) {
+      view.input.value = '';
+      renderStratz(view, body.stratz);
+    } else {
+      view.error.textContent = body.error ?? 'The app refused that change.';
+      view.error.hidden = false;
+    }
+  } catch {
+    view.error.textContent = 'Could not reach the app.';
+    view.error.hidden = false;
+  } finally {
+    view.save.disabled = false;
+    view.remove.disabled = false;
+    view.save.textContent = 'Save';
+  }
+}
+
+const stratzView = stratzSection && buildStratz();
+
 clearEnemies.onclick = () => sendAction({ kind: 'clear-enemies' });
 search.oninput = filterHeroes;
 search.onkeydown = (event) => {
@@ -458,6 +558,7 @@ function render(state) {
   }));
   renderItems(s.items, s.hero);
   renderSetup(state);
+  if (stratzView) renderStratz(stratzView, state.stratz);
   if (!heroesRequested) {
     heroesRequested = true;
     loadHeroList();

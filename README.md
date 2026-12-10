@@ -29,6 +29,10 @@ Under Match setup, pick your position and the five enemy heroes with their posit
 
 The link holds the PC's network address. If the PC gets a new address, for example on another Wi-Fi, scan the new QR code.
 
+## Add your STRATZ token
+
+The best item statistics come from STRATZ, which needs your own free token. On the PC's page, follow the three steps under STRATZ token and press Save. The token stays on this PC, and the phone page does not show this section.
+
 ## Record and replay a match
 
 Start the app in dev mode to record every game state post from Dota:

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { startApp, type App } from './app.ts';
 import { HEROES_URL, type Hero } from './data/heroes.ts';
 import { ITEMS_URL, type Item } from './data/items.ts';
+import type { TokenCheck } from './data/stratz.ts';
 import type { MatchState } from './gsi/match.ts';
 import type { MatchSetup, SetupAction } from './match-setup/match-setup.ts';
 import { replayRecording } from './gsi/replay.ts';
@@ -47,7 +48,7 @@ function tempHome(): string {
 }
 
 async function start(
-  options: { record?: boolean; openBrowser?: boolean; interfaces?: Interfaces; home?: string } = {},
+  options: { record?: boolean; openBrowser?: boolean; interfaces?: Interfaces; home?: string; postJson?: Host['postJson'] } = {},
 ): Promise<Started> {
   const home = options.home ?? tempHome();
   const opened: string[] = [];
@@ -59,6 +60,7 @@ async function start(
     openUrl: (url) => opened.push(url),
     networkInterfaces: () => options.interfaces ?? {},
     fetchJson: (url) => Promise.resolve(OPENDOTA.get(url)),
+    postJson: options.postJson ?? (() => Promise.reject(new Error('offline'))),
   };
   const lines: string[] = [];
   const recordTo = options.record ? path.join(home, 'recordings') : undefined;
@@ -82,17 +84,26 @@ type Reply = { status: number; headers: http.IncomingHttpHeaders; body: string }
 
 function request(
   port: number,
-  options: { method?: string; path?: string; host?: string; body?: string; cookie?: string; headers?: http.OutgoingHttpHeaders },
+  options: {
+    method?: string;
+    path?: string;
+    address?: string;
+    host?: string;
+    body?: string;
+    cookie?: string;
+    headers?: http.OutgoingHttpHeaders;
+  },
 ): Promise<Reply> {
+  const address = options.address ?? '127.0.0.1';
   return new Promise((resolve, reject) => {
     const req = http.request(
       {
-        host: '127.0.0.1',
+        host: address,
         port,
         method: options.method ?? 'GET',
         path: options.path ?? '/',
         headers: {
-          host: options.host ?? `127.0.0.1:${port}`,
+          host: options.host ?? `${address}:${port}`,
           ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
           ...options.headers,
         },
@@ -525,5 +536,169 @@ describe('match setup', () => {
     cleanups.push(() => events.close());
 
     assert.deepEqual((await events.next()).setup, setup);
+  });
+});
+
+const OLD_TOKEN = 'old-token-0123456789abcdef';
+const NEW_TOKEN = 'new-token-0123456789abcdef';
+const STRATZ_WORKS = { status: 200, json: { data: { __typename: 'Query' } } };
+const STRATZ_REJECTS = { status: 403, json: { message: 'A bearer token is required for a request.' } };
+
+function stratzAccepting(...tokens: string[]): Host['postJson'] {
+  return (_url, _body, headers) =>
+    Promise.resolve(tokens.some((token) => headers.authorization === `Bearer ${token}`) ? STRATZ_WORKS : STRATZ_REJECTS);
+}
+
+const stratzOffline: Host['postJson'] = () => Promise.reject(new Error('getaddrinfo ENOTFOUND api.stratz.com'));
+const tokenFile = (host: Host) => path.join(appDataDir(host), 'stratz-token');
+const savedToken = (host: Host) => (fs.existsSync(tokenFile(host)) ? fs.readFileSync(tokenFile(host), 'utf8') : undefined);
+
+function postToken(uiPort: number, cookie: string, body: unknown, headers: http.OutgoingHttpHeaders = JSON_HEADERS) {
+  return request(uiPort, { method: 'POST', path: '/stratz-token', cookie, body: JSON.stringify(body), headers });
+}
+
+function tokenReply(reply: Reply): { saved: boolean; check?: TokenCheck; checkedAt?: number } {
+  assert.equal(reply.status, 200, reply.body);
+  return (JSON.parse(reply.body) as { stratz: { saved: boolean; check?: TokenCheck; checkedAt?: number } }).stratz;
+}
+
+describe('STRATZ token', () => {
+  test('a token STRATZ accepts is saved, reaches every open page, and reads as saved after a restart', async () => {
+    const home = tempHome();
+    const first = await start({ home, postJson: stratzAccepting(NEW_TOKEN) });
+    const cookie = await cookieFor(first.app.uiPort, first.uiKey);
+    const events = await openEvents(first.app.uiPort, cookie);
+    cleanups.push(() => events.close());
+    assert.deepEqual((await events.next()).stratz, { saved: false });
+
+    const stratz = tokenReply(await postToken(first.app.uiPort, cookie, { token: `  ${NEW_TOKEN}\n` }));
+
+    assert.equal(stratz.saved, true);
+    assert.equal(stratz.check, 'works');
+    assert.equal(typeof stratz.checkedAt, 'number');
+    assert.deepEqual((await events.next()).stratz, stratz);
+    assert.equal(savedToken(first.host), NEW_TOKEN);
+    const second = await start({ home });
+    const restarted = await openEvents(second.app.uiPort, await cookieFor(second.app.uiPort, second.uiKey));
+    cleanups.push(() => restarted.close());
+    assert.deepEqual((await restarted.next()).stratz, { saved: true });
+  });
+
+  test('a token STRATZ rejects is not saved and the old token stays', async () => {
+    const { app, host, uiKey } = await start({ postJson: stratzAccepting(OLD_TOKEN) });
+    const cookie = await cookieFor(app.uiPort, uiKey);
+
+    const firstTry = tokenReply(await postToken(app.uiPort, cookie, { token: NEW_TOKEN }));
+    assert.deepEqual([firstTry.saved, firstTry.check, savedToken(host)], [false, 'rejected', undefined]);
+    tokenReply(await postToken(app.uiPort, cookie, { token: OLD_TOKEN }));
+
+    const rejected = tokenReply(await postToken(app.uiPort, cookie, { token: NEW_TOKEN }));
+
+    assert.deepEqual([rejected.saved, rejected.check], [true, 'rejected']);
+    assert.equal(savedToken(host), OLD_TOKEN);
+  });
+
+  test('a token checked while STRATZ is unreachable is saved and says so', async () => {
+    const { app, host, uiKey } = await start({ postJson: stratzOffline });
+
+    const stratz = tokenReply(await postToken(app.uiPort, await cookieFor(app.uiPort, uiKey), { token: NEW_TOKEN }));
+
+    assert.deepEqual([stratz.saved, stratz.check], [true, 'unreachable']);
+    assert.equal(savedToken(host), NEW_TOKEN);
+  });
+
+  test('DELETE /stratz-token removes the saved token and tells every open page', async () => {
+    const { app, host, uiKey } = await start({ postJson: stratzAccepting(NEW_TOKEN) });
+    const cookie = await cookieFor(app.uiPort, uiKey);
+    tokenReply(await postToken(app.uiPort, cookie, { token: NEW_TOKEN }));
+    const events = await openEvents(app.uiPort, cookie);
+    cleanups.push(() => events.close());
+    assert.equal((await events.next()).stratz.saved, true);
+
+    const stratz = tokenReply(await request(app.uiPort, { method: 'DELETE', path: '/stratz-token', cookie }));
+
+    assert.deepEqual(stratz, { saved: false });
+    assert.deepEqual((await events.next()).stratz, { saved: false });
+    assert.equal(savedToken(host), undefined);
+  });
+
+  test('a token of the wrong shape answers 400 without echoing it and never reaches STRATZ', async () => {
+    let calls = 0;
+    const { app, host, uiKey } = await start({ postJson: () => (calls++, Promise.resolve(STRATZ_WORKS)) });
+    const cookie = await cookieFor(app.uiPort, uiKey);
+
+    for (const token of ['short-token', 'has spaces-0123456789 abcdef', 'quote"token-0123456789abc', 'x'.repeat(4097), 1234567890123456]) {
+      const reply = await postToken(app.uiPort, cookie, { token });
+      assert.equal(reply.status, 400, String(token));
+      assert.ok(!reply.body.includes(String(token)), reply.body);
+      assert.match((JSON.parse(reply.body) as { error: string }).error, /STRATZ token/);
+    }
+    assert.equal((await postToken(app.uiPort, cookie, {})).status, 400);
+    assert.equal(calls, 0);
+    assert.equal(savedToken(host), undefined);
+  });
+
+  test('POST /stratz-token keeps the cookie, JSON, and Origin rules', async () => {
+    const { app, host, uiKey } = await start({ postJson: stratzAccepting(NEW_TOKEN) });
+    const cookie = await cookieFor(app.uiPort, uiKey);
+    const body = JSON.stringify({ token: NEW_TOKEN });
+
+    assert.equal((await request(app.uiPort, { method: 'POST', path: '/stratz-token', body, headers: JSON_HEADERS })).status, 401);
+    assert.equal((await postToken(app.uiPort, cookie, { token: NEW_TOKEN }, { 'content-type': 'text/plain' })).status, 415);
+    assert.equal((await postToken(app.uiPort, cookie, { token: NEW_TOKEN }, { ...JSON_HEADERS, origin: 'http://evil.example' })).status, 403);
+    const foreignDelete = { method: 'DELETE', path: '/stratz-token', cookie, headers: { origin: 'http://evil.example' } };
+    assert.equal((await request(app.uiPort, foreignDelete)).status, 403);
+    assert.equal(savedToken(host), undefined);
+  });
+
+  test('the token never appears in the page, the page events, the replies, or the log', async () => {
+    const { app, uiKey, lines } = await start({ postJson: stratzAccepting(NEW_TOKEN) });
+    const cookie = await cookieFor(app.uiPort, uiKey);
+    const events = await openEvents(app.uiPort, cookie);
+    cleanups.push(() => events.close());
+    await events.next();
+
+    const reply = await postToken(app.uiPort, cookie, { token: NEW_TOKEN });
+    const broadcast = await events.next();
+    const page = await request(app.uiPort, { path: '/', cookie });
+
+    assert.equal(broadcast.stratz.check, 'works');
+    for (const text of [reply.body, JSON.stringify(broadcast), page.body, ...lines]) assert.ok(!text.includes(NEW_TOKEN), text);
+  });
+
+  test('the page has the STRATZ token section when the PC itself asks for it', async () => {
+    const { app, uiKey } = await start();
+
+    const page = await request(app.uiPort, { path: '/', cookie: await cookieFor(app.uiPort, uiKey) });
+
+    assert.equal(page.status, 200);
+    assert.match(page.body, /<section id="stratz"><h2>STRATZ token<\/h2><\/section>/);
+  });
+
+  test('a phone on the LAN gets no STRATZ section and cannot change the token', async (t) => {
+    const external = Object.values(os.networkInterfaces())
+      .flat()
+      .find((address) => address?.family === 'IPv4' && !address.internal);
+    if (external === undefined) return t.skip('this machine has no non-loopback IPv4 address');
+    const { app, host, uiKey } = await start({ postJson: stratzAccepting(NEW_TOKEN) });
+    const cookie = await cookieFor(app.uiPort, uiKey);
+    const fromLan = { address: external.address, cookie };
+
+    const page = await request(app.uiPort, { ...fromLan, path: '/' });
+    const change = await request(app.uiPort, {
+      ...fromLan,
+      method: 'POST',
+      path: '/stratz-token',
+      body: JSON.stringify({ token: NEW_TOKEN }),
+      headers: { ...JSON_HEADERS, origin: `http://${external.address}:${app.uiPort}` },
+    });
+    const removal = await request(app.uiPort, { ...fromLan, method: 'DELETE', path: '/stratz-token' });
+
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(page.body, /id="stratz"/);
+    assert.equal(change.status, 403);
+    assert.match((JSON.parse(change.body) as { error: string }).error, /^Only this PC can change the STRATZ token\./);
+    assert.equal(removal.status, 403);
+    assert.equal(savedToken(host), undefined);
   });
 });

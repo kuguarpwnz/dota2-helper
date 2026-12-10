@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type os from 'node:os';
-import { lanAddresses } from './lan.ts';
+import { isLoopback, lanAddresses } from './lan.ts';
 
 const ipv4 = (address: string, internal = false): os.NetworkInterfaceInfo => ({
   address,
@@ -53,5 +53,18 @@ describe('lanAddresses', () => {
 
     assert.deepEqual(lanAddresses(interfaces), []);
     assert.deepEqual(lanAddresses({ ...interfaces, en2: [ipv4('10.1.2.3')] }), ['10.1.2.3']);
+  });
+});
+
+describe('isLoopback', () => {
+  test('accepts the IPv4, IPv6, and IPv4-mapped loopback addresses', () => {
+    for (const address of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) assert.equal(isLoopback(address), true, address);
+  });
+
+  test('rejects LAN addresses, an empty address, and a missing address', () => {
+    for (const address of ['192.168.1.20', '::ffff:192.168.1.20', '10.0.0.9', 'fe80::1', '0.0.0.0', '']) {
+      assert.equal(isLoopback(address), false, address);
+    }
+    assert.equal(isLoopback(undefined), false);
   });
 });
