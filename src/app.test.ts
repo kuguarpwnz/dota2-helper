@@ -317,7 +317,7 @@ describe('phone page', () => {
     assert.equal(page.status, 200);
     assert.equal(
       page.headers['content-security-policy'],
-      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.cloudflare.steamstatic.com",
+      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.steamstatic.com",
     );
     assert.match(page.body, /<h1>dota2-helper<\/h1>/);
     assert.match(page.body, /Steam was not found\./);
@@ -407,7 +407,7 @@ describe('phone page', () => {
   });
 });
 
-const ITEM_ICONS = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/';
+const ITEM_ICONS = 'https://cdn.steamstatic.com/apps/dota2/images/dota_react/items/';
 const JSON_HEADERS = { 'content-type': 'application/json' };
 
 function postSetup(uiPort: number, cookie: string | undefined, action: unknown, headers: http.OutgoingHttpHeaders = JSON_HEADERS) {
@@ -502,7 +502,7 @@ describe('match setup', () => {
     assert.equal(reply.headers['cache-control'], 'no-cache');
     const heroes = JSON.parse(reply.body) as Hero[];
     assert.deepEqual(heroes.map((hero) => hero.displayName), ['Anti-Mage', 'Axe', 'Bane', 'Crystal Maiden']);
-    assert.match(heroes[0].image, /^https:\/\/cdn\.cloudflare\.steamstatic\.com\/.+\/antimage\.png$/);
+    assert.match(heroes[0].image, /^https:\/\/cdn\.steamstatic\.com\/.+\/antimage\.png$/);
   });
 
   test('/items.json needs the cookie and lists the items with display names, costs, and icons', async () => {

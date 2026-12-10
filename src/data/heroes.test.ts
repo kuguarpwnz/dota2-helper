@@ -6,7 +6,7 @@ import path from 'node:path';
 import { HEROES_URL, loadHeroes, parseHeroes, VALVE_HEROES_URL, type Hero } from './heroes.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const IMAGE_BASE = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/';
+const IMAGE_BASE = 'https://cdn.steamstatic.com/apps/dota2/images/dota_react/heroes/';
 const NO_HEROES_LINE = 'Could not load the hero list from OpenDota. Restart the app when you are online to pick enemy heroes.';
 
 const OPENDOTA_HEROES = {

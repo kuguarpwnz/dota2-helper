@@ -6,7 +6,7 @@ import path from 'node:path';
 import { ITEMS_URL, loadItems, parseItems } from './items.ts';
 import FIXTURE_ITEMS from './fixtures/opendota/items.json' with { type: 'json' };
 
-const IMAGE_BASE = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/';
+const IMAGE_BASE = 'https://cdn.steamstatic.com/apps/dota2/images/dota_react/items/';
 
 const OPENDOTA_ITEMS = {
   power_treads: { id: 63, dname: 'Power Treads', cost: 1400, img: '/apps/dota2/images/dota_react/items/power_treads.png?t=1' },

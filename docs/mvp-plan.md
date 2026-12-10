@@ -313,7 +313,7 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 
 **OpenDota returns a rank for an account ID.** Measured on a public pro account, which returned `rank_tier` 80.
 
-**Item and hero images load from the Steam CDN.** Measured. The image paths in the OpenDota constants work on `cdn.cloudflare.steamstatic.com`.
+**Item and hero images load from the Steam CDN.** Measured. The image paths in the OpenDota constants work on `cdn.steamstatic.com`.
 
 **Still unproven.** The GSI data from a real match as a player, which M2 records. The Windows Firewall prompt, which M3 records. The STRATZ field names, time unit, and sample sizes, which M4 checks with your token. The Linux Steam folders on a real machine.
 
