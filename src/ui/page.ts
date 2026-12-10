@@ -1,6 +1,6 @@
 import { ITEM_IMAGE_BASE } from '../data/items.ts';
 
-export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.cloudflare.steamstatic.com";
+export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.steamstatic.com";
 
 export type PageContent = {
   setupLines: string[];

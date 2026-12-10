@@ -5,7 +5,7 @@ export type Hero = { id: number; name: string; displayName: string; aliases: str
 
 export const HEROES_URL = 'https://api.opendota.com/api/constants/heroes';
 export const VALVE_HEROES_URL = 'https://www.dota2.com/datafeed/herolist?language=english';
-const IMAGE_BASE = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/';
+const IMAGE_BASE = 'https://cdn.steamstatic.com/apps/dota2/images/dota_react/heroes/';
 const HERO_PREFIX = 'npc_dota_hero_';
 const SHORT_NAME = /^[a-z0-9_]+$/;
 

@@ -4,7 +4,7 @@ import { loadCachedList, type ListSource } from './cached-list.ts';
 export type Item = { id: number; name: string; displayName: string; cost: number | undefined; image: string; components: string[] };
 
 export const ITEMS_URL = 'https://api.opendota.com/api/constants/items';
-export const ITEM_IMAGE_BASE = 'https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/items/';
+export const ITEM_IMAGE_BASE = 'https://cdn.steamstatic.com/apps/dota2/images/dota_react/items/';
 const SHORT_NAME = /^[a-z0-9_]+$/;
 
 export function itemImage(name: string): string {
