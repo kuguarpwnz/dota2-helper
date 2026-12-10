@@ -150,19 +150,19 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Depends on.** M0.
 
-**Design.** Each statistics source is a provider. Advisors never see a provider's own format, so providers and advisors can be swapped independently.
+**Design.** Each statistics source is a provider. Algorithms never see a provider's own format, so providers and algorithms can be swapped independently.
 
 - A provider lives in `src/providers/<name>/`. It downloads and caches its own answers, and its adapter turns them into the shared format. Adding a provider means one new folder and one line in the provider registry.
 - The shared format describes item purchases on one hero as a slice.
-  - A slice holds the hero, the patch, the provider's name for reasons, and the download time.
+  - A slice holds the hero, the patch, a label for crediting the data in reasons, and the download time. It does not name its provider.
   - It also holds the position and rank bracket it covers. Either is empty when the provider does not split by it.
   - Each row holds an item, a game-clock window with a start and an end, a game count, and a win count. The win count is empty when the provider has none.
 - Each adapter maps its provider's time format into windows.
   - OpenDota's purchase timings come in buckets that end at 7:30, 10:00, 12:00, 15:00, 20:00, 25:00, and 30:00, so the 15:00 row becomes the window from 12:00 to 15:00. The counts fall from one bucket to the next, so the buckets are not running totals.
   - OpenDota's popularity phases become each phase's clock range. Its source code (`svc/util/queries.ts` in odota/core) counts the purchases in the hero's 100 most recent parsed matches. Start is up to 0:00 for items costing 600 or less. Early is 0:00 to 10:00 for items costing 500 or more. Mid is 10:00 to 25:00 for items costing 1,000 or more. Late is from 25:00 for items costing 2,000 or more. Popularity has no win counts.
   - STRATZ's `time` becomes windows once its unit is confirmed with a token.
-- The system only loads slices and hands every slice for your hero to every advisor. It never interprets windows and never picks a provider. Reading windows, such as using the one around the current clock, and choosing slices, such as preferring STRATZ for your position and falling back to OpenDota, are advisor decisions.
-- A lint rule stops files in `src/advisors/` from importing `src/providers/`, and stops the reverse.
+- The system only loads slices and hands every slice for your hero to every algorithm. It never interprets windows. Algorithms never know which provider a slice came from. They choose slices by what each one covers, such as preferring a slice for your position and rank and falling back to one for all positions, and they read windows in their own way. Swapping or adding a provider changes no algorithm.
+- A lint rule stops files in `src/algorithms/` from importing `src/providers/`, and stops the reverse.
 
 **Build.**
 
@@ -184,7 +184,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Parser tests run on saved STRATZ and OpenDota responses. A response in an unexpected shape fails the parse with a clear message instead of reaching an advisor.
+- [ ] Parser tests run on saved STRATZ and OpenDota responses. A response in an unexpected shape fails the parse with a clear message instead of reaching an algorithm.
 - [ ] Adapter tests turn saved OpenDota and STRATZ responses into slices and check their windows, counts, positions, and brackets.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
@@ -195,63 +195,63 @@ Each decision has a default. The plan assumes the default until you say otherwis
 
 **Depends on.** M2 and M4. M3 shows the result.
 
-**Design.** The logic that decides what to buy is not one engine. It is a set of advisors, and each one is written on its own. We can compare them, keep the best one, or show several at once.
+**Design.** The logic that decides what to buy is not one engine. It is a set of algorithms, and each one is written on its own. Each gives its own list, and the phone shows every enabled one under its name, so you decide which to follow.
 
-- An advisor is one file in `src/advisors/`. It exports an id, a name, a one-line summary, a time limit, the shortest gap between its runs, and an async `suggest(input, signal)` function that resolves to a ranked list.
-- `suggest` is async, so an advisor may take its time. An AI advisor that asks the local Claude CLI and needs several seconds fits the same shape as a rule-based one. All game data arrives in its input, and it never reads app state or other advisors, so any advisor can be tested and replayed on its own.
-- Rule-based advisors are also pure. They never read the network, files, or the clock, so the same input always gives the same list. An advisor that needs an outside tool, such as the Claude CLI, gets it through the host seam, so its tests use a fake.
-- The app builds one typed input for all advisors.
+- An algorithm is one file in `src/algorithms/`. It exports an id, a name, a one-line summary, a time limit, the shortest gap between its runs, and an async `suggest(input, signal)` function that resolves to a ranked list.
+- `suggest` is async, so an algorithm may take its time. An AI algorithm that asks the local Claude CLI and needs several seconds fits the same shape as a rule-based one. All game data arrives in its input, and it never reads app state or other algorithms, so any algorithm can be tested and replayed on its own.
+- Rule-based algorithms are also pure. They never read the network, files, or the clock, so the same input always gives the same list. An algorithm that needs an outside tool, such as the Claude CLI, gets it through the host seam, so its tests use a fake.
+- The app builds one typed input for all algorithms.
   - It holds your hero and position, the clock, your gold, and the items you own, including Scepter and Shard.
   - It holds whether you are alive and your buyback cost.
   - It holds the enemy heroes and their positions.
   - It holds the hero and item lists, and every statistics slice loaded for your hero, in the shared format from M4. Today those slices come from OpenDota, plus STRATZ when you have a token.
-  - An advisor that lacks the data it needs returns fewer suggestions or none, never an error.
+  - An algorithm that lacks the data it needs returns fewer suggestions or none, never an error.
 - The output is a ranked list of up to 10 suggestions. Each one has an item, a score, a one-line reason, its cost, the gold you still need, and either "buy now" or "save for". The runner picks the 3 the phone shows.
-- One registry file lists the advisors. Adding an advisor means one new file and one line in the registry, with no other code changes.
-- Shared helpers live in `src/advisors/shared/`. They cover ownership and components, gold math, the hero threat table, and the counter item map. Advisors may use them and do not have to.
-- The runner runs each enabled advisor on its own.
-  - A slow advisor never delays the other advisors or the live view.
-  - An advisor has at most one run at a time. Game updates that arrive during a run are merged, and when the run ends the advisor runs once more with the latest input.
-  - An advisor may set a gap between runs, such as 30 s for an AI advisor, so it is not asked twice a second. Rule-based advisors run on every update.
-  - A run that passes the advisor's time limit is aborted through the signal. The limit defaults to 200 ms, and an AI advisor may ask for up to 60 s.
-  - A run that throws, times out, or names an unknown item is dropped and logged once. That advisor keeps its previous list, and the others still show.
-- Lists stay stable, so the phone does not flicker. The runner applies the last three rules below to every advisor, an AI one included.
-  - Rule-based advisors run on every update, about once a second, but their list changes only when something that matters to them changes. For example, you buy or sell an item, your gold crosses an item's cost, the enemy setup changes, or you die. An advisor that reads statistics by time window also changes when the clock moves into the next window it uses. How it reads windows is its own logic, and the runner knows nothing about them.
-  - Finish what you started. Once you hold a component of an item the phone showed, that item stays on top, marked "Finish", until you complete it. It goes away early only if the advisor drops it from its full list of 10.
+- One registry file lists the algorithms. Adding an algorithm means one new file and one line in the registry, with no other code changes.
+- Shared helpers live in `src/algorithms/shared/`. They cover ownership and components, gold math, the hero threat table, and the counter item map. Algorithms may use them and do not have to.
+- The runner runs each enabled algorithm on its own.
+  - A slow algorithm never delays the other algorithms or the live view.
+  - An algorithm has at most one run at a time. Game updates that arrive during a run are merged, and when the run ends the algorithm runs once more with the latest input.
+  - An algorithm may set a gap between runs, such as 30 s for an AI algorithm, so it is not asked twice a second. Rule-based algorithms run on every update.
+  - A run that passes the algorithm's time limit is aborted through the signal. The limit defaults to 200 ms, and an AI algorithm may ask for up to 60 s.
+  - A run that throws, times out, or names an unknown item is dropped and logged once. That algorithm keeps its previous list, and the others still show.
+- Lists stay stable, so the phone does not flicker. The runner applies the last three rules below to every algorithm, an AI one included.
+  - Rule-based algorithms run on every update, about once a second, but their list changes only when something that matters to them changes. For example, you buy or sell an item, your gold crosses an item's cost, the enemy setup changes, or you die. An algorithm that reads statistics by time window also changes when the clock moves into the next window it uses. How it reads windows is its own logic, and the runner knows nothing about them.
+  - Finish what you started. Once you hold a component of an item the phone showed, that item stays on top, marked "Finish", until you complete it. It goes away early only if the algorithm drops it from its full list of 10.
   - A new item takes a shown item's place only when it scores at least 15% higher, so near ties do not swap back and forth.
   - The phone redraws a list only when it changes.
-- Each result carries the game time it was made for. The phone shows that an advisor is still thinking, and how old its list is, such as "as of 12:30". A list from an earlier match never shows.
-- An AI advisor comes after the MVP, which has no AI. This design only makes room for it.
+- Each result carries the game time it was made for. The phone shows that an algorithm is still thinking, and how old its list is, such as "as of 12:30". A list from an earlier match never shows.
+- An AI algorithm comes after the MVP, which has no AI. This design only makes room for it.
 
 **Build.**
 
-- [ ] Write the advisor input and output types, the registry, and the runner. The runner runs each advisor on its own, merges updates that arrive during a run, honors each advisor's gap and time limit, and aborts late runs.
+- [ ] Write the algorithm input and output types, the registry, and the runner. The runner runs each algorithm on its own, merges updates that arrive during a run, honors each algorithm's gap and time limit, and aborts late runs.
 - [ ] Shared helper, ownership. Skip items you own or have built into a bigger item, and count the components you hold toward an item's cost.
 - [ ] Shared helper, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
-- [ ] Advisor 1, "Popular now," is the baseline. It ranks the items players of your hero buy around the current minute and skips what you own. Every other advisor must beat it.
-- [ ] Advisor 2, "Stats and counters," follows three rules and uses both shared helpers.
+- [ ] Algorithm 1, "Popular now," is the baseline. It ranks the items players of your hero buy around the current minute and skips what you own. Every other algorithm must beat it.
+- [ ] Algorithm 2, "Stats and counters," follows three rules and uses both shared helpers.
   - [ ] Rule 1, the timing build. Rank the items that players of your hero and position buy around the current minute. Weight each item by its win rate above the hero's average and by its sample size, and drop items below a minimum sample.
   - [ ] Rule 2, counters. Tag each enemy hero with threats such as evasion, invisibility, illusions, magic burst, physical burst, disables, silences, healing, and mana burn. Weight each threat by the enemy's position, so a position 1 threat counts more than a position 5 threat. Map each threat to its counter items.
   - [ ] Rule 3, fit. Keep a counter item only if players of your hero and position buy it often enough. This rule keeps Assault Cuirass off Crystal Maiden.
 - [ ] Build the hero threat table for every hero by hand. A script that guesses threats from OpenDota ability text gives a first draft, and the reference tool's list (MIT licensed) covers about 60 heroes. Review every row, because the script draft is wrong for some heroes. It missed Riki and tagged Enchantress as an illusion hero.
-- [ ] Add `npm run compare -- <recording>`. It replays a recorded match through every advisor and prints their suggestions side by side, once per game minute. This is how we choose the best advisor later.
-- [ ] Let the phone show one advisor or several. A picker on the phone chooses which advisors to show, each as its own short list under its name. The choice is saved like the match setup.
+- [ ] Add `npm run compare -- <recording>`, a developer tool. It replays a recorded match through every algorithm and prints their suggestions side by side, once per game minute. A change to an algorithm then shows exactly what it changed, without playing a match.
+- [ ] The phone shows every enabled algorithm as its own short list under its name. All algorithms are enabled by default, and a switch on the phone turns each one off or on. The choice is saved like the match setup.
 
 **You see.**
 
-- [ ] During a replayed match, the live view shows three items with one-line reasons from the chosen advisor. The list changes when your gold, the clock, or your items change.
-- [ ] Choosing two advisors shows two lists at once, each under its advisor's name.
+- [ ] During a replayed match, the live view shows three items with one-line reasons from each enabled algorithm. The list changes when your gold, the clock, or your items change.
+- [ ] Turning an algorithm off removes its list, and turning it back on brings the list back.
 
 **Verify, unit.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Shared contract tests run every registered advisor automatically, so a new advisor gets them for free. An advisor must never suggest an item you own, and must name only known items. It must give a reason for each suggestion and finish within its own time limit. A rule-based advisor must also return the same output for the same input.
-- [ ] Runner tests use a fake advisor that takes 5 s.
-  - [ ] It never delays a fast advisor.
+- [ ] Shared contract tests run every registered algorithm automatically, so a new algorithm gets them for free. An algorithm must never suggest an item you own, and must name only known items. It must give a reason for each suggestion and finish within its own time limit. A rule-based algorithm must also return the same output for the same input.
+- [ ] Runner tests use a fake algorithm that takes 5 s.
+  - [ ] It never delays a fast algorithm.
   - [ ] Ten updates during its run lead to exactly one more run, with the latest input.
   - [ ] Passing its time limit aborts the run through the signal and keeps its previous list.
   - [ ] A list it finishes after a new match starts is dropped.
-  - [ ] The other advisors keep showing when one throws, times out, or names an unknown item.
-- [ ] Stability tests run on the runner with a fake advisor.
+  - [ ] The other algorithms keep showing when one throws, times out, or names an unknown item.
+- [ ] Stability tests run on the runner with a fake algorithm.
   - [ ] Gold rising every second, with nothing else changing, keeps the shown list the same.
   - [ ] Buying a component of a shown item keeps that item on top, marked "Finish", until you complete it.
   - [ ] A new item that scores 10% higher does not replace a shown one, and one that scores 20% higher does.
@@ -259,11 +259,11 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - [ ] Sven against Phantom Assassin lists an evasion counter that Sven players buy, such as Monkey King Bar.
   - [ ] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
   - [ ] A component you hold lowers the gold still needed for its parent item.
-  - [ ] With no STRATZ token, both advisors still return suggestions from OpenDota data, and "Stats and counters" still applies the counter rules.
+  - [ ] With no STRATZ token, both algorithms still return suggestions from OpenDota data, and "Stats and counters" still applies the counter rules.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
-- [ ] Windows checkpoint. Play a bot match with the phone open and both advisors shown. Write down each suggestion, whether it made sense, and which advisor did better. That list feeds the backlog after the MVP.
+- [ ] Windows checkpoint. Play a bot match with the phone open and both algorithms shown. Write down each suggestion, whether it made sense, and which algorithm did better. That list feeds the backlog after the MVP.
 - [ ] Run `npm run compare` on that match's recording and keep the output next to the notes.
 
 ## Make the first run work without help (M6)
@@ -329,7 +329,7 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 
 **Use OpenDota alone.** OpenDota item popularity has purchase counts by game phase but no win rates and no positions. It stays as the fallback when there is no STRATZ token.
 
-**Rank items by raw win rate.** Players buy luxury items when they are already winning, so raw buyer win rate rewards the wrong items. The "Stats and counters" advisor weights win rate above the hero's average, together with timing and sample size.
+**Rank items by raw win rate.** Players buy luxury items when they are already winning, so raw buyer win rate rewards the wrong items. The "Stats and counters" algorithm weights win rate above the hero's average, together with timing and sample size.
 
 ## Appendix C. Risks
 
