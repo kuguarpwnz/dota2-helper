@@ -279,9 +279,11 @@ A first prototype runs ahead of the runner. `src/algorithms/build-order.ts` show
 
 **Depends on.** M3 and M5.
 
+A first slice runs ahead of M5, the same way the M5 build-order prototype runs ahead of its own runner. The PC page now opens on a slide show instead of the setup box: find Dota, add the launch option, add a STRATZ token, and connect your phone. Each slide is skipped when its own check already passes, and a slide you skip or finish stays skipped or finished after you close and reopen the app, so a later run picks up where you left off. The QR code moved from the main page into Settings, since the page no longer needs it once onboarding is done.
+
 **Build.**
 
-- [ ] Add a first-run flow on the PC page that walks through the setup status, the launch option, and the STRATZ token.
+- [x] Add a first-run flow on the PC page that walks through finding Dota, the launch option, the STRATZ token, and connecting your phone. Skip a step whose check already passes, and remember a step you skip or finish so a later run resumes instead of repeating it.
 - [ ] Show a clear message for each failure the user can fix. The cases are no STRATZ token, no network, Dota closed, and the phone blocked by the firewall.
 - [ ] Write the README steps for Windows, macOS, and Linux.
 

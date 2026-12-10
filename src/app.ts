@@ -16,12 +16,13 @@ import { advanceMatch, INITIAL_MATCH, type MatchEvent } from './gsi/match.ts';
 import { createRecorder } from './gsi/recorder.ts';
 import { GsiParseError, isJsonObject, parseGsiPost, type GsiSnapshot } from './gsi/snapshot.ts';
 import { applySetupAction, EMPTY_SETUP, parseMatchSetup, setupForMatch, type MatchSetup } from './match-setup/match-setup.ts';
+import { currentOnboarding, NO_PROGRESS, parseProgress, skipStep, type OnboardingAction, type Progress } from './onboarding/onboarding.ts';
 import { PROVIDERS } from './providers/registry.ts';
 import { readBody } from './read-body.ts';
 import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
 import { GSI_RATE_ENV, parseGsiRate } from './setup/gsi-config.ts';
-import { describeSetup, runSetup } from './setup/setup.ts';
+import { describeSetup, runSetup, setupLogLines } from './setup/setup.ts';
 import type { StatsSlice } from './stats/slice.ts';
 import { hoursToMs, parseStatsRefreshHours, STATS_REFRESH_ENV } from './stats/refresh.ts';
 import { createStatsStore } from './stats/store.ts';
@@ -34,6 +35,7 @@ export type App = { port: number; uiPort: number; statsSlices(heroId: number): S
 const LISTEN_HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 1024 * 1024;
 const SETUP_FILE = 'match-setup.json';
+const PROGRESS_FILE = 'onboarding.json';
 
 const describeEvent = (event: MatchEvent) =>
   event.kind === 'match-started' ? `Match ${event.matchId} started.` : `Phase is now ${event.to.replaceAll('-', ' ')}.`;
@@ -52,9 +54,11 @@ export async function startApp(options: {
   if (gsiRate.warning !== undefined) log(gsiRate.warning);
   const statsRefresh = parseStatsRefreshHours(host.env[STATS_REFRESH_ENV]);
   if (statsRefresh.warning !== undefined) log(statsRefresh.warning);
-  const setup = runSetup(host, gsiRate.seconds);
-  const setupLines = describeSetup(setup);
-  for (const line of setupLines) log(line);
+  let setup = runSetup(host, gsiRate.seconds);
+  const logSetup = () => {
+    for (const line of setupLogLines(describeSetup(setup))) log(line);
+  };
+  logSetup();
   const dataDir = appDataDir(host);
   const token = Buffer.from(ensureSecret(dataDir, 'gsi-token'));
   const uiKey = ensureSecret(dataDir, 'ui-key');
@@ -82,6 +86,10 @@ export async function startApp(options: {
   let pageHtml = '';
   // Items seen in your slots this match, so selling an early item does not bring it back as a suggestion.
   let seen = { matchId: undefined as string | undefined, items: new Set<string>() };
+
+  const progressPath = path.join(dataDir, PROGRESS_FILE);
+  let progress = readProgress(progressPath);
+  const saveProgress = () => fs.writeFileSync(progressPath, JSON.stringify(progress));
 
   const heldItems = (snapshot: GsiSnapshot | undefined) => {
     const slots = snapshot?.items;
@@ -120,7 +128,13 @@ export async function startApp(options: {
     page: () => pageHtml,
     heroes,
     items,
-    current: () => ({ match, setup: matchSetup, stratz, build: currentBuild() }),
+    current: () => ({
+      match,
+      setup: matchSetup,
+      stratz,
+      build: currentBuild(),
+      onboarding: currentOnboarding({ setup, progress, stratzSaved: stratz.saved, phoneReachable: phoneUrl !== undefined }),
+    }),
     changeSetup: (action) => {
       const result = applySetupAction(matchSetup, action, { heroIds, myHeroId: match.snapshot?.hero?.id });
       if ('setup' in result) changeMatchSetup(result.setup);
@@ -141,6 +155,21 @@ export async function startApp(options: {
       stats?.recheck();
       requestStats();
       return { stratz };
+    },
+    onboardingAction: (action: OnboardingAction) => {
+      if (action.kind === 'recheck') {
+        setup = runSetup(host, gsiRate.seconds);
+        logSetup();
+      } else {
+        progress = skipStep(progress, action.step);
+        saveProgress();
+      }
+    },
+    onRemotePageOpen: () => {
+      if (progress.phoneConnected) return false;
+      progress = { ...progress, phoneConnected: true };
+      saveProgress();
+      return true;
     },
   });
   let recorder: ReturnType<typeof createRecorder> | undefined;
@@ -164,6 +193,10 @@ export async function startApp(options: {
       throw error;
     }
     recorder?.record(raw);
+    if (!progress.dotaConnected) {
+      progress = { ...progress, dotaConnected: true };
+      saveProgress();
+    }
     const next = advanceMatch(match, snapshot, Date.now());
     match = next.state;
     if (seen.matchId !== match.matchId) seen = { matchId: match.matchId, items: new Set() };
@@ -233,8 +266,6 @@ export async function startApp(options: {
     }
   }
   const pageContent = {
-    setupLines,
-    setupReady: setup.kind === 'ready',
     phone: phoneUrl === undefined ? undefined : { url: phoneUrl, qrSvg: await QRCode.toString(phoneUrl, { type: 'svg' }) },
   };
   pageHtml = renderPage(pageContent);
@@ -269,6 +300,14 @@ function readMatchSetup(setupPath: string): MatchSetup {
     return parseMatchSetup(JSON.parse(fs.readFileSync(setupPath, 'utf8')));
   } catch {
     return EMPTY_SETUP;
+  }
+}
+
+function readProgress(progressPath: string): Progress {
+  try {
+    return parseProgress(JSON.parse(fs.readFileSync(progressPath, 'utf8')));
+  } catch {
+    return NO_PROGRESS;
   }
 }
 

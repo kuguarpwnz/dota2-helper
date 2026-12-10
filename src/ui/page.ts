@@ -3,31 +3,16 @@ import { ITEM_IMAGE_BASE } from '../data/items.ts';
 export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: https://cdn.steamstatic.com";
 
 export type PageContent = {
-  setupLines: string[];
-  setupReady: boolean;
   phone: { url: string; qrSvg: string } | undefined;
 };
 
 const GEAR_TEETH = Array.from({ length: 8 }, (_, index) => `<rect x="-1.75" y="-11" width="3.5" height="4.5" rx="0.75" transform="rotate(${index * 45})"/>`).join('');
 const GEAR_ICON = `<svg viewBox="-12 -12 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">${GEAR_TEETH}<circle r="6.25" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>`;
 const CLOSE_BUTTON = '<button class="close-settings" type="button" aria-label="Close settings">&times;</button>';
-const SETTINGS_SECTIONS = [{ id: 'stratz', title: 'STRATZ token' }];
-
-const SETTINGS_DIALOG = `<dialog id="settings" aria-labelledby="settings-title" data-view="list">
-  <div class="settings">
-    <nav class="settings-nav" aria-label="Settings sections">
-      <div class="settings-head"><h2 id="settings-title">Settings</h2>${CLOSE_BUTTON}</div>
-      ${SETTINGS_SECTIONS.map(({ id, title }) => `<button class="settings-link" type="button" data-section="${id}">${title}</button>`).join('')}
-    </nav>
-    <div class="settings-content">
-      ${SETTINGS_SECTIONS.map(
-        ({ id, title }) => `<section id="${id}" class="settings-section" aria-labelledby="${id}-title" hidden>
-        <div class="section-head"><button class="settings-back" type="button" aria-label="Back to settings">&lsaquo;</button><h3 id="${id}-title">${title}</h3>${CLOSE_BUTTON}</div>
-      </section>`,
-      ).join('')}
-    </div>
-  </div>
-</dialog>`;
+const SETTINGS_SECTIONS = [
+  { id: 'stratz', title: 'STRATZ token' },
+  { id: 'phone', title: 'Connect your phone' },
+];
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -42,14 +27,34 @@ function connectPanel(phone: PageContent['phone']): string {
 <p>On Android, Chrome may ask to connect to nearby devices. Tap Continue, then Allow, then reload the page.</p>`;
 }
 
-export function renderPage({ setupLines, setupReady, phone }: PageContent): string {
+function settingsDialog(phone: PageContent['phone']): string {
+  const extra: Record<string, string> = { phone: connectPanel(phone) };
+  return `<dialog id="settings" aria-labelledby="settings-title" data-view="list">
+  <div class="settings">
+    <nav class="settings-nav" aria-label="Settings sections">
+      <div class="settings-head"><h2 id="settings-title">Settings</h2>${CLOSE_BUTTON}</div>
+      ${SETTINGS_SECTIONS.map(({ id, title }) => `<button class="settings-link" type="button" data-section="${id}">${title}</button>`).join('')}
+    </nav>
+    <div class="settings-content">
+      ${SETTINGS_SECTIONS.map(
+        ({ id, title }) => `<section id="${id}" class="settings-section" aria-labelledby="${id}-title" hidden>
+        <div class="section-head"><button class="settings-back" type="button" aria-label="Back to settings">&lsaquo;</button><h3 id="${id}-title">${title}</h3>${CLOSE_BUTTON}</div>
+        ${extra[id] ?? ''}
+      </section>`,
+      ).join('')}
+    </div>
+  </div>
+</dialog>`;
+}
+
+export function renderPage({ phone }: PageContent): string {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>dota2-helper</title>
+<title>Dota 2 Helper</title>
 <style>
   * { box-sizing: border-box; }
   body { font: 16px/1.4 system-ui, sans-serif; margin: 0; padding: 1rem; background: #121417; color: #e6e6e6; overflow-wrap: anywhere; }
@@ -115,7 +120,13 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
   .small-slots { display: flex; gap: 4px; margin-top: 4px; }
   .small-slots .slot { width: 42px; height: 31px; }
   #backpack .slot { opacity: 0.55; }
-  #connect { display: none; }
+  body.onboarding-active { display: flex; flex-direction: column; min-height: 100vh; }
+  body.onboarding-active main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 1rem 0; }
+  #onboarding { max-width: 26rem; width: 100%; margin: 0 auto; padding: 1.75rem; border: 1px solid #2a2e35; border-top: 3px solid #2e9a59; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+  #onboarding .onb-steps { margin: 0.5rem 0; padding-left: 1.25rem; }
+  .onb-note { margin: 0.5rem 0 0; font-size: 0.875rem; }
+  #onboarding button { margin-top: 0.5rem; margin-right: 0.5rem; }
+  #onboarding > div > h2 { margin-top: 0; font-size: 1.25rem; text-align: center; }
   #build-list { list-style: none; margin: 0; padding: 0; }
   .build-item { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 0 0.6rem; align-items: center; padding: 0.4rem 0; border-top: 1px solid #2a2e35; }
   .build-item:first-child { border-top: 0; }
@@ -138,41 +149,64 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
   .enemy .remove { grid-area: remove; padding: 0.2rem 0.6rem; }
   #clear-enemies { margin-top: 0.5rem; }
   a { color: #7fb4ff; }
-  #hero-search, #stratz-input { width: 100%; font: inherit; color: inherit; background: #121417; border: 1px solid #3a3f47; border-radius: 6px; padding: 0.5rem 0.6rem; }
+  #hero-search, .stratz-input { width: 100%; font: inherit; color: inherit; background: #121417; border: 1px solid #3a3f47; border-radius: 6px; padding: 0.5rem 0.6rem; }
   #hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 0.375rem; margin-top: 0.5rem; }
   .tile { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.25rem; font-size: 0.75rem; line-height: 1.2; min-width: 0; }
   .tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #121417; }
-  #stratz ol { margin: 0.5rem 0; padding-left: 1.25rem; }
-  #stratz form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-  #stratz-input { flex: 1; width: auto; min-width: 12rem; }
-  #stratz-status { margin: 0; }
-  #setup-error, #stratz-error { margin: 0 0 0.5rem; padding: 0.4rem 0.6rem; border-radius: 6px; background: #8a2a2a; }
+  .stratz-steps { margin: 0.5rem 0; padding-left: 1.25rem; }
+  .stratz-form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .stratz-input { flex: 1; width: auto; min-width: 12rem; }
+  .stratz-status { margin: 0; }
+  #setup-error, .stratz-error { margin: 0 0 0.5rem; padding: 0.4rem 0.6rem; border-radius: 6px; background: #8a2a2a; }
   .qr svg { width: 240px; height: 240px; display: block; }
   .url { font-family: ui-monospace, monospace; font-size: 0.875rem; }
-  @media (max-width: 899px) {
-    #setup:not(.needed) { display: none; }
-  }
   @media (min-width: 900px) {
-    main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto 1fr; gap: 0 1rem; align-items: start; }
-    #side { grid-row: 1 / span 4; grid-column: 2; }
-    #connect { display: block; }
+    main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; gap: 0 1rem; align-items: start; }
+    #match-setup { grid-row: 1 / span 3; grid-column: 2; }
   }
 </style>
 </head>
 <body>
 <header>
-  <h1>dota2-helper</h1>
+  <h1>Dota 2 Helper</h1>
   <div class="header-end"><span id="badge">Waiting for Dota 2</span><button id="open-settings" type="button" aria-label="Settings" title="Settings">${GEAR_ICON}</button></div>
 </header>
 <main>
-  <section id="build">
+  <section id="onboarding" hidden>
+    <div id="onb-find-dota" hidden>
+      <h2>Find Dota 2</h2>
+      <dl class="onb-status"></dl>
+      <ol class="onb-steps" hidden></ol>
+      <button class="onb-recheck" type="button">Check again</button>
+    </div>
+    <div id="onb-launch-option" hidden>
+      <h2>Add the launch option</h2>
+      <dl class="onb-status"></dl>
+      <ol class="onb-steps" hidden></ol>
+      <p class="onb-note muted" hidden></p>
+      <button class="onb-recheck" type="button">Check again</button>
+      <button class="onb-skip" type="button">Continue anyway</button>
+    </div>
+    <div id="onb-stratz" hidden>
+      <h2>Add your STRATZ token</h2>
+      <p class="muted">Optional. Without it, the app uses OpenDota stats instead.</p>
+      <div class="onb-stratz-form"></div>
+      <button class="onb-skip" type="button">Skip for now</button>
+    </div>
+    <div id="onb-phone" hidden>
+      <h2>Connect your phone</h2>
+      ${connectPanel(phone)}
+      <button class="onb-skip" type="button">Skip, use this PC only</button>
+    </div>
+  </section>
+  <section id="build" class="app-section">
     <h2>Next items</h2>
     <p id="build-empty" class="muted" hidden></p>
     <ol id="build-list"></ol>
     <p id="build-source" class="build-note muted" hidden></p>
-    <p id="build-credit" class="build-note muted"></p>
+    <p id="build-credit" class="build-note muted" hidden></p>
   </section>
-  <section>
+  <section class="app-section">
     <h2>Live</h2>
     <div id="hero-line" class="hero-line" hidden>
       <img id="hero-portrait" alt="" hidden>
@@ -201,7 +235,7 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
       </div>
     </div>
   </section>
-  <section id="match-setup">
+  <section id="match-setup" class="app-section">
     <h2>Match setup</h2>
     <p id="setup-error" role="alert" hidden></p>
     <h3>Your position</h3>
@@ -216,18 +250,8 @@ export function renderPage({ setupLines, setupReady, phone }: PageContent): stri
       <div id="hero-grid"></div>
     </div>
   </section>
-  <div id="side">
-    <section id="connect">
-      <h2>Connect your phone</h2>
-      ${connectPanel(phone)}
-    </section>
-  </div>
-  <section id="setup" data-ready="${setupReady}">
-    <h2>Setup</h2>
-    <ul>${setupLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
-  </section>
 </main>
-${SETTINGS_DIALOG}
+${settingsDialog(phone)}
 <script>
 const CONNECTED_WITHIN_MS = 40000;
 const ERROR_MS = 4000;
@@ -236,6 +260,7 @@ const POSITIONS = [1, 2, 3, 4, 5];
 const MY_POSITION_LABELS = ['1 Carry', '2 Mid', '3 Offlane', '4 Soft support', '5 Hard support'];
 const ITEM_IMAGE_BASE = ${JSON.stringify(ITEM_IMAGE_BASE)};
 const badge = document.getElementById('badge');
+const openSettings = document.getElementById('open-settings');
 const live = document.getElementById('live');
 const heroLine = document.getElementById('hero-line');
 const heroPortrait = document.getElementById('hero-portrait');
@@ -253,7 +278,7 @@ const neutralSlot = document.getElementById('neutral');
 const scepter = document.getElementById('scepter');
 const shard = document.getElementById('shard');
 const stashRow = document.getElementById('stash-row');
-const setup = document.getElementById('setup');
+const appSections = document.querySelectorAll('.app-section');
 const setupError = document.getElementById('setup-error');
 const myPosition = document.getElementById('my-position');
 const enemiesTitle = document.getElementById('enemies-title');
@@ -418,7 +443,7 @@ function enemyRow(pick) {
   const positions = element('div', 'positions compact');
   positions.append(...positionButtons(pick.position, POSITIONS.map(String), (position) => name + ' position ' + position,
     (position) => sendAction({ kind: 'set-enemy-position', heroId: pick.heroId, position })));
-  const remove = element('button', 'remove', '\u00d7');
+  const remove = element('button', 'remove', '×');
   remove.type = 'button';
   remove.setAttribute('aria-label', 'Remove ' + name);
   remove.onclick = () => sendAction({ kind: 'remove-enemy', heroId: pick.heroId });
@@ -526,7 +551,13 @@ function buildRow(step) {
   return row;
 }
 
-function renderBuild(build, snapshot, stratz) {
+// The source string names exactly one provider, such as "STRATZ item purchases, ..." or "OpenDota item timings".
+// Credit only that one: showing both would claim the build mixed them, and it never does.
+function creditSource(source) {
+  return source.startsWith('STRATZ') ? ['https://stratz.com', 'STRATZ'] : ['https://www.opendota.com', 'OpenDota'];
+}
+
+function renderBuild(build, snapshot) {
   const empty = !snapshot?.hero
     ? 'Pick a hero in Dota 2 to see what to buy next.'
     : !build
@@ -539,25 +570,27 @@ function renderBuild(build, snapshot, stratz) {
   buildList.replaceChildren(...(build?.suggestions ?? []).map(buildRow));
   buildSource.hidden = !build;
   buildSource.textContent = build ? 'Build from ' + build.source + '.' : '';
-  const sources = stratz.saved ? [['https://stratz.com', 'STRATZ'], ['https://www.opendota.com', 'OpenDota']] : [['https://www.opendota.com', 'OpenDota']];
-  buildCredit.replaceChildren('Data from ', ...sources.flatMap(([href, text], i) => (i === 0 ? [link(href, text)] : [' and ', link(href, text)])), '.');
+  buildCredit.hidden = !build;
+  if (build) {
+    const [href, text] = creditSource(build.source);
+    buildCredit.replaceChildren('Data from ', link(href, text), '.');
+  }
 }
 
-function buildStratz() {
+function buildStratz(container) {
   const status = element('p');
-  status.id = 'stratz-status';
+  status.className = 'stratz-status';
   const error = element('p');
-  error.id = 'stratz-error';
+  error.className = 'stratz-error';
   error.setAttribute('role', 'alert');
   error.hidden = true;
   const openApi = element('li', '', 'Open the ');
   openApi.append(link('https://stratz.com/api', 'API page'), ' and copy your token.');
-  const steps = element('ol');
+  const steps = element('ol', 'stratz-steps');
   const signIn = element('li', '', 'Sign in at ');
   signIn.append(link('https://stratz.com', 'stratz.com'), ' with Steam.');
   steps.append(signIn, openApi, element('li', '', 'Paste it below and press Save.'));
-  const input = element('input');
-  input.id = 'stratz-input';
+  const input = element('input', 'stratz-input');
   input.type = 'password';
   input.autocomplete = 'off';
   input.setAttribute('aria-label', 'STRATZ token');
@@ -566,9 +599,9 @@ function buildStratz() {
   const remove = element('button', '', 'Remove');
   remove.type = 'button';
   remove.hidden = true;
-  const form = element('form');
+  const form = element('form', 'stratz-form');
   form.append(input, save, remove);
-  stratzSection.append(status, error, steps, form);
+  container.append(status, error, steps, form);
   const view = { status, error, input, save, remove };
   form.onsubmit = (event) => {
     event.preventDefault();
@@ -603,7 +636,7 @@ async function sendStratz(view, init) {
   view.error.hidden = true;
   view.save.disabled = true;
   view.remove.disabled = true;
-  if (init.method === 'POST') view.save.textContent = 'Checking\u2026';
+  if (init.method === 'POST') view.save.textContent = 'Checking…';
   try {
     const response = await fetch('/stratz-token', init);
     const body = await response.json().catch(() => ({}));
@@ -622,7 +655,7 @@ async function sendStratz(view, init) {
   }
 }
 
-const stratzView = buildStratz();
+const stratzView = buildStratz(stratzSection);
 const settings = document.getElementById('settings');
 const settingsLinks = [...settings.querySelectorAll('.settings-link')];
 
@@ -631,7 +664,7 @@ function showSettingsSection(id) {
   for (const section of settings.querySelectorAll('.settings-section')) section.hidden = section.id !== id;
 }
 
-document.getElementById('open-settings').onclick = () => {
+openSettings.onclick = () => {
   settings.dataset.view = 'list';
   if (!settingsLinks.some((link) => link.getAttribute('aria-current') === 'true')) showSettingsSection(settingsLinks[0].dataset.section);
   settings.showModal();
@@ -655,13 +688,58 @@ search.onkeydown = (event) => {
   heroTiles.find(({ tile }) => !tile.hidden)?.tile.click();
 };
 
+const onboardingSection = document.getElementById('onboarding');
+const onbDivs = {
+  'find-dota': document.getElementById('onb-find-dota'),
+  'launch-option': document.getElementById('onb-launch-option'),
+  stratz: document.getElementById('onb-stratz'),
+  phone: document.getElementById('onb-phone'),
+};
+
+function sendOnboarding(action) {
+  fetch('/onboarding', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(action) }).catch(() => {});
+}
+
+for (const [step, div] of Object.entries(onbDivs)) {
+  const recheck = div.querySelector('.onb-recheck');
+  if (recheck) recheck.onclick = () => sendOnboarding({ kind: 'recheck' });
+  const skip = div.querySelector('.onb-skip');
+  if (skip) skip.onclick = () => sendOnboarding({ kind: 'skip', step });
+}
+
+const onboardingStratzView = buildStratz(document.querySelector('#onb-stratz .onb-stratz-form'));
+
+function renderOnboardingReport(div, report) {
+  const dl = div.querySelector('.onb-status');
+  dl.replaceChildren(...report.status.flatMap(([label, value]) => [element('dt', '', label), element('dd', '', value)]));
+  const ol = div.querySelector('.onb-steps');
+  ol.hidden = report.steps.length === 0;
+  ol.replaceChildren(...report.steps.map((step) => element('li', '', step)));
+  const note = div.querySelector('.onb-note');
+  if (note) {
+    note.hidden = report.note === undefined;
+    note.textContent = report.note ?? '';
+  }
+}
+
+function renderOnboarding(onboarding, stratz) {
+  onboardingSection.hidden = !onboarding;
+  document.body.classList.toggle('onboarding-active', !!onboarding);
+  for (const section of appSections) section.hidden = !!onboarding;
+  badge.hidden = !!onboarding;
+  openSettings.hidden = !!onboarding;
+  if (!onboarding) return;
+  for (const [step, div] of Object.entries(onbDivs)) div.hidden = step !== onboarding.step;
+  if (onboarding.step === 'find-dota' || onboarding.step === 'launch-option') renderOnboardingReport(onbDivs[onboarding.step], onboarding.report);
+  if (onboarding.step === 'stratz') renderStratz(onboardingStratzView, stratz);
+}
+
 function render(state) {
   const { match, serverTime } = state;
   latest = state;
   const recent = match.lastPostAt !== undefined && serverTime - match.lastPostAt < CONNECTED_WITHIN_MS;
   if (recent) setBadge('connected', 'Connected to Dota 2');
   else setBadge('waiting', 'Waiting for Dota 2');
-  setup.classList.toggle('needed', !recent && setup.dataset.ready !== 'true');
   const s = match.snapshot ?? {};
   renderHero(s.hero);
   stats.clock.textContent = clock(s.clockTime) ?? '-';
@@ -683,9 +761,10 @@ function render(state) {
     return [dt, dd];
   }));
   renderItems(s.items, s.hero);
-  renderBuild(state.build, match.snapshot, state.stratz);
+  renderBuild(state.build, match.snapshot);
   renderSetup(state);
   renderStratz(stratzView, state.stratz);
+  renderOnboarding(state.onboarding, state.stratz);
   if (!heroesRequested) {
     heroesRequested = true;
     loadHeroList();
