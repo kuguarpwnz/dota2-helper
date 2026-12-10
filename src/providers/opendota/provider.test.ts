@@ -35,11 +35,14 @@ const HERO_1 = new Map<string, unknown>([
   [timingsUrl(1), TIMINGS],
 ]);
 
+const SIX_HOURS = 6 * 60 * 60 * 1000;
+
 const context = (dir: string, fetchJson: ProviderContext['fetchJson'], at = now): ProviderContext => ({
   dir,
   items: ITEMS,
   fetchJson,
   now: at,
+  refreshAfterMs: SIX_HOURS,
 });
 
 describe('opendota.load', () => {
@@ -101,20 +104,24 @@ describe('opendota.load', () => {
     assert.equal(fs.existsSync(path.join(dir, 'item-stats')), false);
   });
 
-  test('a week-old hero downloads again, and keeps the saved stats when that download fails', async () => {
+  test('saved stats older than the refresh interval download again, and stay when that download fails', async () => {
     const dir = tempDir();
-    const weekLater = now + 7 * 24 * 60 * 60 * 1000;
+    const sixHoursLater = now + SIX_HOURS;
+    const fetched: string[] = [];
     await opendota.load({ heroId: 1, patch: '7.42' }, context(dir, api(HERO_1, [])));
 
-    const offline = await opendota.load({ heroId: 1, patch: '7.42' }, context(dir, api(new Map(), []), weekLater));
-    const refreshed = await opendota.load({ heroId: 1, patch: '7.42' }, context(dir, api(HERO_1, []), weekLater));
+    const early = await opendota.load({ heroId: 1, patch: '7.42' }, context(dir, api(HERO_1, fetched), sixHoursLater - 1));
+    assert.ok('slices' in early);
+    assert.deepEqual([early.fetched, fetched], [false, []]);
+    const offline = await opendota.load({ heroId: 1, patch: '7.42' }, context(dir, api(new Map(), []), sixHoursLater));
+    const refreshed = await opendota.load({ heroId: 1, patch: '7.42' }, context(dir, api(HERO_1, []), sixHoursLater));
 
     assert.ok('slices' in offline && 'slices' in refreshed);
     assert.deepEqual([offline.fetched, offline.slices.map((slice) => slice.fetchedAt)], [false, [now, now]]);
     assert.match(offline.refreshError ?? '', /answered 404/);
     assert.deepEqual(
       [refreshed.fetched, refreshed.slices.map((slice) => slice.fetchedAt), refreshed.refreshError],
-      [true, [weekLater, weekLater], undefined],
+      [true, [sixHoursLater, sixHoursLater], undefined],
     );
   });
 

@@ -5,13 +5,12 @@ export type StatsStore = {
   request(heroId: number): Promise<void>;
   slices(heroId: number): StatsSlice[];
   loaded(): StatsSlice[];
-  retryFailed(): void;
+  // Every hero loads again on its next request. Providers answer from their saved copy until it is older than the refresh interval.
+  recheck(): void;
 };
 
-type Entry = { kind: 'loading' } | { kind: 'loaded'; slices: StatsSlice[] } | { kind: 'failed' };
+type Entry = { state: 'loading' | 'loaded' | 'due' | 'failed'; slices: StatsSlice[] };
 type Tracked = { provider: StatsProvider; heroes: Map<number, Entry> };
-
-const slicesOf = (entry: Entry | undefined) => (entry?.kind === 'loaded' ? entry.slices : []);
 
 export function createStatsStore(options: {
   providers: StatsProvider[];
@@ -24,17 +23,18 @@ export function createStatsStore(options: {
   const tracked: Tracked[] = options.providers.map((provider) => ({ provider, heroes: new Map() }));
 
   async function load({ provider, heroes }: Tracked, heroId: number): Promise<void> {
-    heroes.set(heroId, { kind: 'loading' });
+    const previous = heroes.get(heroId)?.slices ?? [];
+    heroes.set(heroId, { state: 'loading', slices: previous });
     const result = await provider
       .load({ heroId, patch }, { ...context, now: Date.now() })
       .catch((error: unknown): ProviderResult => ({ error: error instanceof Error ? error.message : String(error) }));
     const from = `${heroName(heroId)} from ${provider.name}`;
     if ('error' in result) {
-      heroes.set(heroId, { kind: 'failed' });
+      heroes.set(heroId, { state: 'failed', slices: previous });
       log(`Could not load item stats for ${from}: ${result.error}`);
       return;
     }
-    heroes.set(heroId, { kind: 'loaded', slices: result.slices });
+    heroes.set(heroId, { state: 'loaded', slices: result.slices });
     if (result.refreshError !== undefined) {
       log(`Could not refresh item stats for ${from}, so the app uses the saved ones: ${result.refreshError}`);
     } else if (result.fetched) log(`Loaded item stats for ${from} (patch ${patch}).`);
@@ -42,16 +42,19 @@ export function createStatsStore(options: {
 
   return {
     async request(heroId) {
-      await Promise.all(tracked.filter(({ heroes }) => !heroes.has(heroId)).map((entry) => load(entry, heroId)));
+      const due = tracked.filter(({ heroes }) => [undefined, 'due'].includes(heroes.get(heroId)?.state));
+      await Promise.all(due.map((entry) => load(entry, heroId)));
     },
     slices(heroId) {
-      return tracked.flatMap(({ heroes }) => slicesOf(heroes.get(heroId)));
+      return tracked.flatMap(({ heroes }) => heroes.get(heroId)?.slices ?? []);
     },
     loaded() {
-      return tracked.flatMap(({ heroes }) => [...heroes.values()].flatMap(slicesOf));
+      return tracked.flatMap(({ heroes }) => [...heroes.values()].flatMap((entry) => entry.slices));
     },
-    retryFailed() {
-      for (const { heroes } of tracked) for (const [heroId, entry] of heroes) if (entry.kind === 'failed') heroes.delete(heroId);
+    recheck() {
+      for (const { heroes } of tracked) {
+        for (const [heroId, entry] of heroes) if (entry.state !== 'loading') heroes.set(heroId, { ...entry, state: 'due' });
+      }
     },
   };
 }

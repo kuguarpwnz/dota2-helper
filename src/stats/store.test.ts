@@ -8,11 +8,27 @@ import TIMINGS from '../data/fixtures/opendota/item-timings-hero-1.json' with { 
 import FIXTURE_ITEMS from '../data/fixtures/opendota/items.json' with { type: 'json' };
 import { parseItems } from '../data/items.ts';
 import { opendota, popularityUrl, timingsUrl } from '../providers/opendota/provider.ts';
-import type { StatsProvider } from './provider.ts';
+import type { ProviderResult, StatsProvider } from './provider.ts';
+import type { StatsSlice } from './slice.ts';
 import { createStatsStore } from './store.ts';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dota2-helper-stats-store-test-'));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const DAY = 24 * 60 * 60 * 1000;
+
+const slice = (fetchedAt: number): StatsSlice => ({
+  id: 'test/slice',
+  label: 'Test',
+  heroId: 1,
+  patch: '7.42',
+  fetchedAt,
+  position: undefined,
+  bracket: undefined,
+  counts: 'matches',
+  population: undefined,
+  rows: [],
+});
 
 const ANSWERS = new Map<string, unknown>([
   [popularityUrl(1), POPULARITY],
@@ -20,7 +36,7 @@ const ANSWERS = new Map<string, unknown>([
 ]);
 
 describe('createStatsStore', () => {
-  test('a provider that always fails does not drop OpenDota slices, and only the failed provider retries', async () => {
+  test('a provider that always fails does not drop OpenDota slices, and a re-check downloads nothing while saved stats are fresh', async () => {
     const brokenLoads: number[] = [];
     const broken: StatsProvider = {
       id: 'broken',
@@ -32,13 +48,18 @@ describe('createStatsStore', () => {
     const store = createStatsStore({
       providers: [opendota, broken],
       patch: '7.42',
-      context: { dir, items: parseItems(FIXTURE_ITEMS), fetchJson: (url) => (fetched.push(url), Promise.resolve(ANSWERS.get(url))) },
+      context: {
+        dir,
+        items: parseItems(FIXTURE_ITEMS),
+        fetchJson: (url) => (fetched.push(url), Promise.resolve(ANSWERS.get(url))),
+        refreshAfterMs: DAY,
+      },
       heroName: () => 'Anti-Mage',
       log: (line) => lines.push(line),
     });
 
     await Promise.all([store.request(1), store.request(1)]);
-    store.retryFailed();
+    store.recheck();
     await store.request(1);
 
     assert.deepEqual(store.slices(1).map((slice) => slice.id), ['opendota/item-timings', 'opendota/item-popularity']);
@@ -51,5 +72,30 @@ describe('createStatsStore', () => {
       'Could not load item stats for Anti-Mage from Broken: it always fails',
       'Loaded item stats for Anti-Mage from OpenDota (patch 7.42).',
     ]);
+  });
+
+  test('a re-check keeps the old slices visible until the provider answers', async () => {
+    const answers: ((result: ProviderResult) => void)[] = [];
+    const slow: StatsProvider = { id: 'slow', name: 'Slow', load: () => new Promise((resolve) => answers.push(resolve)) };
+    const store = createStatsStore({
+      providers: [slow],
+      patch: '7.42',
+      context: { dir, items: [], fetchJson: () => Promise.reject(new Error('unused')), refreshAfterMs: DAY },
+      heroName: () => 'Anti-Mage',
+      log: () => {},
+    });
+
+    const first = store.request(1);
+    answers[0]?.({ slices: [slice(1)], fetched: true });
+    await first;
+    await store.request(1);
+    store.recheck();
+    const second = store.request(1);
+
+    assert.equal(answers.length, 2);
+    assert.deepEqual(store.slices(1), [slice(1)]);
+    answers[1]?.({ slices: [slice(2)], fetched: true });
+    await second;
+    assert.deepEqual(store.slices(1), [slice(2)]);
   });
 });

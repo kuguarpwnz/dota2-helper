@@ -21,6 +21,7 @@ import type { Host } from './setup/host.ts';
 import { GSI_RATE_ENV, parseGsiRate } from './setup/gsi-config.ts';
 import { describeSetup, runSetup } from './setup/setup.ts';
 import type { StatsSlice } from './stats/slice.ts';
+import { hoursToMs, parseStatsRefreshHours, STATS_REFRESH_ENV } from './stats/refresh.ts';
 import { createStatsStore } from './stats/store.ts';
 import { lanAddresses } from './ui/lan.ts';
 import { renderPage } from './ui/page.ts';
@@ -47,6 +48,8 @@ export async function startApp(options: {
   log(`dota2-helper ${packageJson.version} started on ${host.platform}, Node ${process.version}`);
   const gsiRate = parseGsiRate(host.env[GSI_RATE_ENV]);
   if (gsiRate.warning !== undefined) log(gsiRate.warning);
+  const statsRefresh = parseStatsRefreshHours(host.env[STATS_REFRESH_ENV]);
+  if (statsRefresh.warning !== undefined) log(statsRefresh.warning);
   const setup = runSetup(host, gsiRate.seconds);
   const setupLines = describeSetup(setup);
   for (const line of setupLines) log(line);
@@ -63,7 +66,13 @@ export async function startApp(options: {
   const stats =
     patch === undefined
       ? undefined
-      : createStatsStore({ providers: PROVIDERS, patch, context: { dir: dataDir, items, fetchJson: host.fetchJson }, heroName, log });
+      : createStatsStore({
+          providers: PROVIDERS,
+          patch,
+          context: { dir: dataDir, items, fetchJson: host.fetchJson, refreshAfterMs: hoursToMs(statsRefresh.hours) },
+          heroName,
+          log,
+        });
   const setupPath = path.join(dataDir, SETUP_FILE);
   let matchSetup = readMatchSetup(setupPath);
   let match = INITIAL_MATCH;
@@ -115,7 +124,7 @@ export async function startApp(options: {
       log(describeEvent(event));
       if (event.kind === 'match-started') {
         changeMatchSetup(setupForMatch(matchSetup, event.matchId));
-        stats?.retryFailed();
+        stats?.recheck();
       }
     }
     const heroId = snapshot.hero?.id;

@@ -9,8 +9,6 @@ import { parseItemPopularity, parseItemTimings } from './parse.ts';
 export const popularityUrl = (heroId: number) => `https://api.opendota.com/api/heroes/${heroId}/itemPopularity`;
 export const timingsUrl = (heroId: number) => `https://api.opendota.com/api/scenarios/itemTimings?hero_id=${heroId}`;
 
-const FRESH_FOR_MS = 7 * 24 * 60 * 60 * 1000;
-
 type RawAnswers = { fetchedAt: number; popularity: unknown; timings: unknown };
 type Parsed = { slices: StatsSlice[]; fetchedAt: number };
 
@@ -28,7 +26,7 @@ async function load({ heroId, patch }: StatsRequest, context: ProviderContext): 
   const cached = readCache(cachePath);
   const fromCache = cached === undefined ? undefined : parseAnswers(context, heroId, patch, cached);
   const saved = fromCache !== undefined && 'slices' in fromCache ? fromCache : undefined;
-  if (saved !== undefined && context.now - saved.fetchedAt < FRESH_FOR_MS) return { slices: saved.slices, fetched: false };
+  if (saved !== undefined && context.now - saved.fetchedAt < context.refreshAfterMs) return { slices: saved.slices, fetched: false };
   const failed = (error: string): ProviderResult =>
     saved === undefined ? { error } : { slices: saved.slices, fetched: false, refreshError: error };
 
