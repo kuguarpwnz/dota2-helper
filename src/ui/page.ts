@@ -283,7 +283,8 @@ function render(state) {
     ['Clock', clock(s.clockTime)],
     ['Hero', s.hero && s.hero.name + ', level ' + s.hero.level],
     ['Gold', s.gold],
-    ['Score', s.score && s.score.kills + ' / ' + s.score.deaths + ' / ' + s.score.assists + ', ' + s.score.lastHits + ' last hits, ' + s.score.denies + ' denies'],
+    ['Score', s.score && s.score.kills + ' / ' + s.score.deaths + ' / ' + s.score.assists],
+    ['LH / DN', s.score && s.score.lastHits + ' / ' + s.score.denies],
   ];
   live.replaceChildren(...rows.flatMap(([label, value]) => {
     const dt = document.createElement('dt');
