@@ -23,7 +23,7 @@ function connectPanel(phone: PageContent['phone']): string {
   }
   return `<p>Scan this code with your phone. It must be on the same Wi-Fi as this PC.</p>
 <div class="qr">${phone.qrSvg}</div>
-<p class="url">${escapeHtml(phone.url)}</p>
+<p class="url"><a href="${escapeHtml(phone.url)}">${escapeHtml(phone.url)}</a></p>
 <p>On Android, Chrome may ask to connect to nearby devices. Tap Continue, then Allow, then reload the page.</p>`;
 }
 
@@ -122,7 +122,7 @@ export function renderPage({ phone }: PageContent): string {
   #backpack .slot { opacity: 0.55; }
   body.onboarding-active { display: flex; flex-direction: column; min-height: 100vh; }
   body.onboarding-active main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 1rem 0; }
-  #onboarding { max-width: 26rem; width: 100%; margin: 0 auto; padding: 1.75rem; border: 1px solid #2a2e35; border-top: 3px solid #2e9a59; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+  #onboarding { max-width: 34rem; width: 100%; margin: 0 auto; padding: 2rem 2.5rem; border: 1px solid #2a2e35; border-top: 3px solid #2e9a59; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
   #onboarding .onb-steps { margin: 0.5rem 0; padding-left: 1.25rem; }
   .onb-note { margin: 0.5rem 0 0; font-size: 0.875rem; }
   #onboarding button { margin-top: 0.5rem; margin-right: 0.5rem; }
