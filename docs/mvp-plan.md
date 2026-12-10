@@ -221,12 +221,20 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - The phone redraws a list only when it changes.
 - Each result carries the game time it was made for. The phone shows that an algorithm is still thinking, and how old its list is, such as "as of 12:30". A list from an earlier match never shows.
 - An AI algorithm comes after the MVP, which has no AI. This design only makes room for it.
+- Item order stays simple in the MVP. It comes from the minute players of your hero and position usually buy each item, plus the items you already own. Battle Fury comes before Yasha because Anti-Mage carries buy it around minute 15 and Yasha around minute 19. The app does not learn build order from single matches. Appendix B says why.
+- An item is suggested only while players still buy it at the current minute. A late item drops out when fewer than 10% of its purchases happen at or after the current minute. In the week of December 3 to 10, 2026, Anti-Mage carries finished only 0.3% of their Battle Fury after minute 25, and they won 18% of those games. So at minute 40 the app never says to finish Battle Fury.
+- The statistics hold only while you follow the usual build, because every number comes from games that mostly followed it. About 95% of Anti-Mage games have Battle Fury, so Manta's numbers really mean Manta after Battle Fury.
+  - A core item is one bought in at least half as many matches as the hero's most bought item. You are off the usual build when you lack a core item that is already late by the rule above.
+  - Off the usual build, "Stats and counters" stops ranking by statistics. The phone says so plainly, for example "Off the usual build, Battle Fury is late", and shows only suggestions that do not depend on the build, such as counter items.
+  - The MVP never suggests selling parts of an item it dropped.
+  - The thresholds, 10% and one half, are first guesses. `npm run compare` shows what changing them does.
 
 **Build.**
 
 - [ ] Write the algorithm input and output types, the registry, and the runner. The runner runs each algorithm on its own, merges updates that arrive during a run, honors each algorithm's gap and time limit, and aborts late runs.
 - [ ] Shared helper, ownership. Skip items you own or have built into a bigger item, and count the components you hold toward an item's cost.
 - [ ] Shared helper, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
+- [ ] Shared helper, usual build. Find the core items of your hero and position, drop items that are late at the current minute, and tell whether you are off the usual build. Both algorithms drop late items. Only "Stats and counters" acts on being off the usual build, so "Popular now" stays the plain baseline.
 - [ ] Algorithm 1, "Popular now," is the baseline. It ranks the items players of your hero buy around the current minute and skips what you own. Every other algorithm must beat it.
 - [ ] Algorithm 2, "Stats and counters," follows three rules and uses both shared helpers.
   - [ ] Rule 1, the timing build. Rank the items that players of your hero and position buy around the current minute. Weight each item by its win rate above the hero's average and by its sample size, and drop items below a minimum sample.
@@ -260,6 +268,8 @@ Each decision has a default. The plan assumes the default until you say otherwis
   - [ ] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
   - [ ] A component you hold lowers the gold still needed for its parent item.
   - [ ] With no STRATZ token, both algorithms still return suggestions from OpenDota data, and "Stats and counters" still applies the counter rules.
+  - [ ] Anti-Mage carry at minute 25 without Battle Fury does not list Battle Fury. "Stats and counters" says you are off the usual build and lists only counter items.
+  - [ ] Anti-Mage carry at minute 25 with Battle Fury is on the usual build and lists Manta Style.
 
 **Verify, live.** Tests alone are not sufficient verification. A milestone is done only when its unit and live boxes are all checked.
 
@@ -338,6 +348,16 @@ The prototypes are throwaway scripts in this session's temporary scratch folder,
 **Use OpenDota alone.** OpenDota item popularity has purchase counts by game phase but no win rates and no positions. It stays as the fallback when there is no STRATZ token.
 
 **Rank items by raw win rate.** Players buy luxury items when they are already winning, so raw buyer win rate rewards the wrong items. The "Stats and counters" algorithm weights win rate above the hero's average, together with timing and sample size.
+
+**Learn build order from single matches.** Measured on 2026-12-10 with a free STRATZ token, and rejected for the MVP. It would answer what players buy after skipping an item, which the weekly statistics cannot. The data is the blocker.
+
+- The free token allows 2,000 requests an hour and 10,000 a day. STRATZ answers 25 full matches in one request, about 8 KB each, purchases included.
+- There is no free way to list unbiased recent matches of one hero.
+  - STRATZ guides return only the 10 newest matches per filter, with no paging. All 25 checked were Divine or Immortal wins that had Battle Fury.
+  - STRATZ's query for many matches at once answers "User is not an admin."
+  - OpenDota's public match list shows every team as `[0,0,0,0]`. Its hero search returns only the 10 newest matches, and its SQL explorer holds only pro matches, 164 Anti-Mage games in 90 days.
+- Research needs far more data. [Dallmann et al. 2022](https://arxiv.org/abs/2201.08724) parsed 348,642 ranked matches to predict the next item from earlier purchases. The best model had the right item in its top 3 74% of the time, against 29% for the most popular items. It copies what players do and ignores the clock, gold, and enemies. [TTIR](https://arxiv.org/abs/2007.15236) adds team and role context. [A 2024 Aalto thesis](https://sal.aalto.fi/publications/pdf-files/theses/mas/tjal24a_public.pdf) estimates win probability from the game state in League of Legends, which can judge an item by how much it raises that. Each needs full match records.
+- A later project could collect matches every day for each patch and train on them. Until then the app detects when you leave the usual build and says so.
 
 ## Appendix C. Risks
 
