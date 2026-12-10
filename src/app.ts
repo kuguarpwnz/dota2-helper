@@ -78,7 +78,7 @@ export async function startApp(options: {
   let matchSetup = readMatchSetup(setupPath);
   let match = INITIAL_MATCH;
   let stratz: StratzStatus = { saved: readStratzToken(dataDir) !== undefined, check: undefined, checkedAt: undefined };
-  const pages = { pc: '', phone: '' };
+  let pageHtml = '';
 
   const changeMatchSetup = (next: MatchSetup) => {
     if (next === matchSetup) return;
@@ -89,7 +89,7 @@ export async function startApp(options: {
   const ui = await startUiServer({
     port: options.uiPort,
     key: uiKey,
-    page: (onPc) => (onPc ? pages.pc : pages.phone),
+    page: () => pageHtml,
     heroes,
     items,
     current: () => ({ match, setup: matchSetup, stratz }),
@@ -203,8 +203,7 @@ export async function startApp(options: {
     setupReady: setup.kind === 'ready',
     phone: phoneUrl === undefined ? undefined : { url: phoneUrl, qrSvg: await QRCode.toString(phoneUrl, { type: 'svg' }) },
   };
-  pages.pc = renderPage({ ...pageContent, onPc: true });
-  pages.phone = renderPage({ ...pageContent, onPc: false });
+  pageHtml = renderPage(pageContent);
   if (options.openBrowser) {
     host.openUrl(`http://${LISTEN_HOST}:${ui.port}/?key=${uiKey}`);
     log('Opened the app in your browser.');

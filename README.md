@@ -35,7 +35,7 @@ The link holds the PC's network address. If the PC gets a new address, for examp
 
 ## Add your STRATZ token
 
-The best item statistics come from STRATZ, which needs your own free token. On the PC's page, follow the three steps under STRATZ token and press Save. The token stays on this PC, and the phone page does not show this section.
+The best item statistics come from STRATZ, which needs your own free token. Open the settings with the gear button at the top of the page, on the PC or the phone. Under STRATZ token, follow the three steps and press Save. The app saves the token on the PC it runs on.
 
 ## Record and replay a match
 

@@ -6,10 +6,28 @@ export type PageContent = {
   setupLines: string[];
   setupReady: boolean;
   phone: { url: string; qrSvg: string } | undefined;
-  onPc: boolean;
 };
 
-const STRATZ_SECTION = '<section id="stratz"><h2>STRATZ token</h2></section>';
+const GEAR_TEETH = Array.from({ length: 8 }, (_, index) => `<rect x="-1.75" y="-11" width="3.5" height="4.5" rx="0.75" transform="rotate(${index * 45})"/>`).join('');
+const GEAR_ICON = `<svg viewBox="-12 -12 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">${GEAR_TEETH}<circle r="6.25" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>`;
+const CLOSE_BUTTON = '<button class="close-settings" type="button" aria-label="Close settings">&times;</button>';
+const SETTINGS_SECTIONS = [{ id: 'stratz', title: 'STRATZ token' }];
+
+const SETTINGS_DIALOG = `<dialog id="settings" aria-labelledby="settings-title" data-view="list">
+  <div class="settings">
+    <nav class="settings-nav" aria-label="Settings sections">
+      <div class="settings-head"><h2 id="settings-title">Settings</h2>${CLOSE_BUTTON}</div>
+      ${SETTINGS_SECTIONS.map(({ id, title }) => `<button class="settings-link" type="button" data-section="${id}">${title}</button>`).join('')}
+    </nav>
+    <div class="settings-content">
+      ${SETTINGS_SECTIONS.map(
+        ({ id, title }) => `<section id="${id}" class="settings-section" aria-labelledby="${id}-title" hidden>
+        <div class="section-head"><button class="settings-back" type="button" aria-label="Back to settings">&lsaquo;</button><h3 id="${id}-title">${title}</h3>${CLOSE_BUTTON}</div>
+      </section>`,
+      ).join('')}
+    </div>
+  </div>
+</dialog>`;
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -24,7 +42,7 @@ function connectPanel(phone: PageContent['phone']): string {
 <p>On Android, Chrome may ask to connect to nearby devices. Tap Continue, then Allow, then reload the page.</p>`;
 }
 
-export function renderPage({ setupLines, setupReady, phone, onPc }: PageContent): string {
+export function renderPage({ setupLines, setupReady, phone }: PageContent): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -39,6 +57,33 @@ export function renderPage({ setupLines, setupReady, phone, onPc }: PageContent)
   h1 { font-size: 1.25rem; margin: 0; }
   h2 { font-size: 1rem; margin: 0 0 0.5rem; color: #9aa4b1; }
   section { background: #1c1f24; border-radius: 8px; padding: 0.75rem 1rem; margin-top: 1rem; }
+  .header-end { display: flex; align-items: center; gap: 0.5rem; }
+  #open-settings { display: inline-flex; padding: 0.3rem; }
+  #settings { width: min(44rem, calc(100% - 2rem)); max-height: min(36rem, calc(100% - 2rem)); padding: 0; color: inherit; background: #1c1f24; border: 1px solid #3a3f47; border-radius: 8px; }
+  #settings::backdrop { background: rgb(0 0 0 / 0.6); }
+  .settings { display: grid; grid-template-columns: 11rem minmax(0, 1fr); min-height: 20rem; }
+  .settings-nav { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem 0.5rem; background: #16181c; }
+  .settings-head, .section-head { display: flex; align-items: center; gap: 0.5rem; }
+  .section-head { margin-bottom: 0.5rem; }
+  .settings-head { justify-content: space-between; padding: 0 0.5rem 0.5rem; }
+  .settings-head h2 { margin: 0; font-size: 0.875rem; }
+  .settings-link { text-align: left; background: none; border-color: transparent; }
+  .settings-link[aria-current="true"] { background: #2a2e35; }
+  .settings-content { padding: 0.75rem 1rem 1rem; overflow-y: auto; }
+  .settings-section { margin: 0; padding: 0; background: none; }
+  .section-head h3 { flex: 1; margin: 0; font-size: 1.125rem; font-weight: 600; color: inherit; }
+  .settings-head .close-settings, .settings-back { display: none; }
+  .close-settings, .settings-back { padding: 0.1rem 0.5rem; font-size: 1.25rem; line-height: 1; }
+  @media (max-width: 639px) {
+    #settings { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; }
+    .settings { grid-template-columns: 1fr; height: 100%; }
+    .settings-nav { background: none; }
+    .settings-head h2 { font-size: 1.125rem; color: inherit; }
+    .settings-link { display: flex; justify-content: space-between; border-color: #3a3f47; }
+    .settings-link::after { content: "›"; color: #9aa4b1; }
+    #settings[data-view="list"] .settings-content, #settings[data-view="section"] .settings-nav { display: none; }
+    .settings-head .close-settings, .settings-back { display: inline-flex; }
+  }
   #badge { font-size: 0.875rem; padding: 0.25rem 0.6rem; border-radius: 999px; background: #3a3f47; }
   #badge[data-status="connected"] { background: #1f6f3f; }
   #badge[data-status="lost"] { background: #8a2a2a; }
@@ -109,7 +154,7 @@ export function renderPage({ setupLines, setupReady, phone, onPc }: PageContent)
 <body>
 <header>
   <h1>dota2-helper</h1>
-  <span id="badge">Waiting for Dota 2</span>
+  <div class="header-end"><span id="badge">Waiting for Dota 2</span><button id="open-settings" type="button" aria-label="Settings" title="Settings">${GEAR_ICON}</button></div>
 </header>
 <main>
   <section>
@@ -161,13 +206,13 @@ export function renderPage({ setupLines, setupReady, phone, onPc }: PageContent)
       <h2>Connect your phone</h2>
       ${connectPanel(phone)}
     </section>
-    ${onPc ? STRATZ_SECTION : ''}
   </div>
   <section id="setup" data-ready="${setupReady}">
     <h2>Setup</h2>
     <ul>${setupLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
   </section>
 </main>
+${SETTINGS_DIALOG}
 <script>
 const CONNECTED_WITHIN_MS = 40000;
 const ERROR_MS = 4000;
@@ -522,7 +567,31 @@ async function sendStratz(view, init) {
   }
 }
 
-const stratzView = stratzSection && buildStratz();
+const stratzView = buildStratz();
+const settings = document.getElementById('settings');
+const settingsLinks = [...settings.querySelectorAll('.settings-link')];
+
+function showSettingsSection(id) {
+  for (const link of settingsLinks) link.setAttribute('aria-current', String(link.dataset.section === id));
+  for (const section of settings.querySelectorAll('.settings-section')) section.hidden = section.id !== id;
+}
+
+document.getElementById('open-settings').onclick = () => {
+  settings.dataset.view = 'list';
+  if (!settingsLinks.some((link) => link.getAttribute('aria-current') === 'true')) showSettingsSection(settingsLinks[0].dataset.section);
+  settings.showModal();
+};
+for (const link of settingsLinks) {
+  link.onclick = () => {
+    showSettingsSection(link.dataset.section);
+    settings.dataset.view = 'section';
+  };
+}
+for (const button of settings.querySelectorAll('.settings-back')) button.onclick = () => (settings.dataset.view = 'list');
+for (const button of settings.querySelectorAll('.close-settings')) button.onclick = () => settings.close();
+settings.addEventListener('click', (event) => {
+  if (event.target === settings) settings.close();
+});
 
 clearEnemies.onclick = () => sendAction({ kind: 'clear-enemies' });
 search.oninput = filterHeroes;
@@ -560,7 +629,7 @@ function render(state) {
   }));
   renderItems(s.items, s.hero);
   renderSetup(state);
-  if (stratzView) renderStratz(stratzView, state.stratz);
+  renderStratz(stratzView, state.stratz);
   if (!heroesRequested) {
     heroesRequested = true;
     loadHeroList();
