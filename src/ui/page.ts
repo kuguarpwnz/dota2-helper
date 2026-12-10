@@ -160,8 +160,7 @@ export function renderPage({ phone }: PageContent): string {
   @media (min-width: 900px) {
     main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; gap: 0 1rem; align-items: start; }
     #match-setup { grid-row: 1 / span 3; grid-column: 2; }
-    main.onboarding-active #onboarding { grid-column: 1 / -1; grid-row: 1; }
-    main.onboarding-active #match-setup { grid-row: 2 / span 2; }
+    #onboarding { grid-column: 1 / -1; }
   }
 </style>
 </head>
@@ -198,14 +197,14 @@ export function renderPage({ phone }: PageContent): string {
       <button class="onb-skip" type="button">Skip, use this PC only</button>
     </div>
   </section>
-  <section id="build">
+  <section id="build" class="app-section">
     <h2>Next items</h2>
     <p id="build-empty" class="muted" hidden></p>
     <ol id="build-list"></ol>
     <p id="build-source" class="build-note muted" hidden></p>
     <p id="build-credit" class="build-note muted" hidden></p>
   </section>
-  <section>
+  <section class="app-section">
     <h2>Live</h2>
     <div id="hero-line" class="hero-line" hidden>
       <img id="hero-portrait" alt="" hidden>
@@ -234,7 +233,7 @@ export function renderPage({ phone }: PageContent): string {
       </div>
     </div>
   </section>
-  <section id="match-setup">
+  <section id="match-setup" class="app-section">
     <h2>Match setup</h2>
     <p id="setup-error" role="alert" hidden></p>
     <h3>Your position</h3>
@@ -276,7 +275,7 @@ const neutralSlot = document.getElementById('neutral');
 const scepter = document.getElementById('scepter');
 const shard = document.getElementById('shard');
 const stashRow = document.getElementById('stash-row');
-const mainEl = document.querySelector('main');
+const appSections = document.querySelectorAll('.app-section');
 const setupError = document.getElementById('setup-error');
 const myPosition = document.getElementById('my-position');
 const enemiesTitle = document.getElementById('enemies-title');
@@ -722,7 +721,7 @@ function renderOnboardingReport(div, report) {
 
 function renderOnboarding(onboarding, stratz) {
   onboardingSection.hidden = !onboarding;
-  mainEl.classList.toggle('onboarding-active', !!onboarding);
+  for (const section of appSections) section.hidden = !!onboarding;
   if (!onboarding) return;
   for (const [step, div] of Object.entries(onbDivs)) div.hidden = step !== onboarding.step;
   if (onboarding.step === 'find-dota' || onboarding.step === 'launch-option') renderOnboardingReport(onbDivs[onboarding.step], onboarding.report);
