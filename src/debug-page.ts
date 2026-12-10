@@ -5,12 +5,13 @@ export const DEBUG_PAGE = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>dota2-helper debug</title>
 <style>
-  body { font: 14px system-ui, sans-serif; margin: 1rem; }
-  th { text-align: left; padding-right: 1rem; }
+  body { font: 14px system-ui, sans-serif; margin: 1rem; background: #121417; color: #e6e6e6; }
+  th { text-align: left; padding-right: 1rem; color: #9aa4b1; font-weight: 600; }
   td { white-space: pre-line; }
-  pre { background: #eee; padding: 0.5rem; overflow: auto; }
+  pre { background: #1c1f24; border: 1px solid #2a2e35; border-radius: 6px; padding: 0.5rem; overflow: auto; color: inherit; }
 </style>
 </head>
 <body>
