@@ -2,6 +2,7 @@ export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-s
 
 export type PageContent = {
   setupLines: string[];
+  setupReady: boolean;
   phone: { url: string; qrSvg: string } | undefined;
 };
 
@@ -18,7 +19,7 @@ function connectPanel(phone: PageContent['phone']): string {
 <p>On Android, Chrome may ask to connect to nearby devices. Tap Continue, then Allow, then reload the page.</p>`;
 }
 
-export function renderPage({ setupLines, phone }: PageContent): string {
+export function renderPage({ setupLines, setupReady, phone }: PageContent): string {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -43,6 +44,9 @@ export function renderPage({ setupLines, phone }: PageContent): string {
   #connect { display: none; }
   .qr svg { width: 240px; height: 240px; display: block; }
   .url { font-family: ui-monospace, monospace; font-size: 0.875rem; }
+  @media (max-width: 899px) {
+    #setup:not(.needed) { display: none; }
+  }
   @media (min-width: 900px) {
     main { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 0 1rem; align-items: start; }
     #connect { display: block; grid-row: span 2; grid-column: 2; }
@@ -63,7 +67,7 @@ export function renderPage({ setupLines, phone }: PageContent): string {
     <h2>Connect your phone</h2>
     ${connectPanel(phone)}
   </section>
-  <section>
+  <section id="setup" data-ready="${setupReady}">
     <h2>Setup</h2>
     <ul>${setupLines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
   </section>
@@ -72,6 +76,7 @@ export function renderPage({ setupLines, phone }: PageContent): string {
 const CONNECTED_WITHIN_MS = 40000;
 const badge = document.getElementById('badge');
 const live = document.getElementById('live');
+const setup = document.getElementById('setup');
 
 function setBadge(status, text) {
   badge.dataset.status = status;
@@ -88,6 +93,7 @@ function render({ match, serverTime }) {
   const recent = match.lastPostAt !== undefined && serverTime - match.lastPostAt < CONNECTED_WITHIN_MS;
   if (recent) setBadge('connected', 'Connected to Dota 2');
   else setBadge('waiting', 'Waiting for Dota 2');
+  setup.classList.toggle('needed', !recent && setup.dataset.ready !== 'true');
   const s = match.snapshot ?? {};
   const rows = [
     ['Phase', match.phase.replaceAll('-', ' ')],

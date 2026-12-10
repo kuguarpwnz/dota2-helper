@@ -33,7 +33,8 @@ export async function startApp(options: {
 }): Promise<App> {
   const { host, log } = options;
   log(`dota2-helper ${packageJson.version} started on ${host.platform}, Node ${process.version}`);
-  const setupLines = describeSetup(runSetup(host));
+  const setup = runSetup(host);
+  const setupLines = describeSetup(setup);
   for (const line of setupLines) log(line);
   const dataDir = appDataDir(host);
   const token = Buffer.from(ensureSecret(dataDir, 'gsi-token'));
@@ -116,6 +117,7 @@ export async function startApp(options: {
   }
   page = renderPage({
     setupLines,
+    setupReady: setup.kind === 'ready',
     phone: phoneUrl === undefined ? undefined : { url: phoneUrl, qrSvg: await QRCode.toString(phoneUrl, { type: 'svg' }) },
   });
   if (options.openBrowser) {
