@@ -7,6 +7,7 @@ import path from 'node:path';
 import QRCode from 'qrcode';
 import packageJson from '../package.json' with { type: 'json' };
 import { loadHeroes } from './data/heroes.ts';
+import { loadItems } from './data/items.ts';
 import { DEBUG_PAGE, DEBUG_PAGE_CSP } from './debug-page.ts';
 import { advanceMatch, INITIAL_MATCH, type MatchEvent } from './gsi/match.ts';
 import { createRecorder } from './gsi/recorder.ts';
@@ -46,7 +47,8 @@ export async function startApp(options: {
   const token = Buffer.from(ensureSecret(dataDir, 'gsi-token'));
   const uiKey = ensureSecret(dataDir, 'ui-key');
 
-  const heroes = await loadHeroes({ dir: dataDir, fetchJson: host.fetchJson, now: Date.now(), log });
+  const listSource = { dir: dataDir, fetchJson: host.fetchJson, now: Date.now(), log };
+  const [heroes, items] = await Promise.all([loadHeroes(listSource), loadItems(listSource)]);
   const heroIds = new Set(heroes.map((hero) => hero.id));
   const setupPath = path.join(dataDir, SETUP_FILE);
   let matchSetup = readMatchSetup(setupPath);
@@ -64,6 +66,7 @@ export async function startApp(options: {
     key: uiKey,
     page: () => page,
     heroes,
+    items,
     current: () => ({ match, setup: matchSetup }),
     changeSetup: (action) => {
       const result = applySetupAction(matchSetup, action, { heroIds, myHeroId: match.snapshot?.hero?.id });

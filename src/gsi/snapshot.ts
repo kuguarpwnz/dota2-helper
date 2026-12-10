@@ -7,6 +7,18 @@ export type ItemSlots = {
   neutral: string | null;
 };
 
+export type SnapshotHero = {
+  id: number;
+  name: string;
+  level: number;
+  alive: boolean;
+  respawnSeconds: number | undefined;
+  buybackCost: number | undefined;
+  buybackCooldown: number | undefined;
+  hasScepter: boolean | undefined;
+  hasShard: boolean | undefined;
+};
+
 export type Score = { kills: number; deaths: number; assists: number; lastHits: number; denies: number };
 
 export type GsiSnapshot = {
@@ -15,7 +27,7 @@ export type GsiSnapshot = {
   clockTime: number | undefined;
   accountId: string | undefined;
   team: 'radiant' | 'dire' | undefined;
-  hero: { id: number; name: string; level: number; alive: boolean } | undefined;
+  hero: SnapshotHero | undefined;
   gold: number | undefined;
   netWorth: number | undefined;
   gpm: number | undefined;
@@ -86,7 +98,7 @@ function parseScore(player: JsonObject | undefined): Score | undefined {
   return { kills, deaths, assists, lastHits, denies };
 }
 
-function parseHero(hero: JsonObject | undefined): GsiSnapshot['hero'] {
+function parseHero(hero: JsonObject | undefined): SnapshotHero | undefined {
   const id = asNumber(hero?.id);
   const name = withoutPrefix(hero?.name, HERO_PREFIX);
   const level = asNumber(hero?.level);
@@ -94,7 +106,17 @@ function parseHero(hero: JsonObject | undefined): GsiSnapshot['hero'] {
   if (id === undefined || id <= 0 || name === undefined || level === undefined || typeof alive !== 'boolean') {
     return undefined;
   }
-  return { id, name, level, alive };
+  return {
+    id,
+    name,
+    level,
+    alive,
+    respawnSeconds: asNumber(hero?.respawn_seconds),
+    buybackCost: asNumber(hero?.buyback_cost),
+    buybackCooldown: asNumber(hero?.buyback_cooldown),
+    hasScepter: asBoolean(hero?.aghanims_scepter),
+    hasShard: asBoolean(hero?.aghanims_shard),
+  };
 }
 
 function parseItems(items: JsonObject | undefined): ItemSlots | undefined {
@@ -120,6 +142,10 @@ function asString(value: unknown): string | undefined {
 
 function asNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function asBoolean(value: unknown): boolean | undefined {
+  return typeof value === 'boolean' ? value : undefined;
 }
 
 function withoutPrefix(value: unknown, prefix: string): string | undefined {

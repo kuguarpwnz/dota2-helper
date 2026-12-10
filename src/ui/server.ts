@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Hero } from '../data/heroes.ts';
+import type { Item } from '../data/items.ts';
 import type { MatchState } from '../gsi/match.ts';
 import { parseSetupAction, type MatchSetup, type SetupAction } from '../match-setup/match-setup.ts';
 import { readBody } from '../read-body.ts';
@@ -17,7 +18,8 @@ const HEARTBEAT_MS = 10_000;
 const MAX_SETUP_BODY_BYTES = 16 * 1024;
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
 const JSON_TYPE = 'application/json';
-const ROUTES = new Set(['GET /', 'GET /events', 'GET /heroes.json', 'POST /setup']);
+const LIST_HEADERS = { 'content-type': JSON_TYPE, 'cache-control': 'no-cache' };
+const ROUTES = new Set(['GET /', 'GET /events', 'GET /heroes.json', 'GET /items.json', 'POST /setup']);
 
 const UNAUTHORIZED_PAGE = `<!doctype html>
 <html lang="en">
@@ -33,11 +35,13 @@ export async function startUiServer(options: {
   key: string;
   page: () => string;
   heroes: Hero[];
+  items: Item[];
   current: () => { match: MatchState; setup: MatchSetup };
   changeSetup: (action: SetupAction) => { setup: MatchSetup } | { error: string };
 }): Promise<UiServer> {
   const key = Buffer.from(options.key);
   const heroesJson = JSON.stringify(options.heroes);
+  const itemsJson = JSON.stringify(options.items);
   const streams = new Set<http.ServerResponse>();
 
   const isKey = (given: string | null | undefined) => {
@@ -90,7 +94,9 @@ export async function startUiServer(options: {
       case 'GET /events':
         return openStream(res);
       case 'GET /heroes.json':
-        return send(res, 200, heroesJson, { 'content-type': JSON_TYPE, 'cache-control': 'max-age=3600' });
+        return send(res, 200, heroesJson, LIST_HEADERS);
+      case 'GET /items.json':
+        return send(res, 200, itemsJson, LIST_HEADERS);
       case 'POST /setup':
         return void handleSetup(req, res).catch(() => send(res, 500));
       default:
