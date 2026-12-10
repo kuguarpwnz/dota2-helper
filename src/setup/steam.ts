@@ -33,8 +33,11 @@ export function findSteamRoots(host: Host): string[] {
   const byRealPath = new Map<string, string>();
   for (const candidate of steamRootCandidates(host)) {
     if (!isDirectory(candidate)) continue;
+    // Windows paths are case-insensitive, and realpathSync does not reliably correct casing there,
+    // so two candidates pointing at the same folder can otherwise survive as "different" real paths.
     const realPath = fs.realpathSync(candidate);
-    if (!byRealPath.has(realPath)) byRealPath.set(realPath, candidate);
+    const key = host.platform === 'win32' ? realPath.toLowerCase() : realPath;
+    if (!byRealPath.has(key)) byRealPath.set(key, candidate);
   }
   return [...byRealPath.values()];
 }
