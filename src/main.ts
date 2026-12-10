@@ -17,5 +17,6 @@ try {
 }
 
 process.on('SIGINT', () => {
+  console.log('dota2-helper stopped. The debug page will not load until you start it again.');
   void app.close().then(() => process.exit(0));
 });
