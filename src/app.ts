@@ -9,6 +9,7 @@ import packageJson from '../package.json' with { type: 'json' };
 import { loadHeroes } from './data/heroes.ts';
 import { loadItems } from './data/items.ts';
 import { loadPatch } from './data/patch.ts';
+import { checkStratzToken, readStratzToken, REJECTED_TOKEN, removeStratzToken, saveStratzToken, type StratzStatus } from './data/stratz.ts';
 import { DEBUG_PAGE, DEBUG_PAGE_CSP } from './debug-page.ts';
 import { advanceMatch, INITIAL_MATCH, type MatchEvent } from './gsi/match.ts';
 import { createRecorder } from './gsi/recorder.ts';
@@ -76,7 +77,8 @@ export async function startApp(options: {
   const setupPath = path.join(dataDir, SETUP_FILE);
   let matchSetup = readMatchSetup(setupPath);
   let match = INITIAL_MATCH;
-  let page = '';
+  let stratz: StratzStatus = { saved: readStratzToken(dataDir) !== undefined, check: undefined, checkedAt: undefined };
+  const pages = { pc: '', phone: '' };
 
   const changeMatchSetup = (next: MatchSetup) => {
     if (next === matchSetup) return;
@@ -87,14 +89,26 @@ export async function startApp(options: {
   const ui = await startUiServer({
     port: options.uiPort,
     key: uiKey,
-    page: () => page,
+    page: (onPc) => (onPc ? pages.pc : pages.phone),
     heroes,
     items,
-    current: () => ({ match, setup: matchSetup }),
+    current: () => ({ match, setup: matchSetup, stratz }),
     changeSetup: (action) => {
       const result = applySetupAction(matchSetup, action, { heroIds, myHeroId: match.snapshot?.hero?.id });
       if ('setup' in result) changeMatchSetup(result.setup);
       return result;
+    },
+    setStratzToken: async (next) => {
+      if (next === undefined) {
+        removeStratzToken(dataDir);
+        stratz = { saved: false, check: undefined, checkedAt: undefined };
+        return { stratz };
+      }
+      const check = await checkStratzToken(host.postJson, next);
+      if (check === 'rejected') return { error: REJECTED_TOKEN };
+      saveStratzToken(dataDir, next);
+      stratz = { saved: true, check, checkedAt: Date.now() };
+      return { stratz };
     },
   });
   let recorder: ReturnType<typeof createRecorder> | undefined;
@@ -184,11 +198,13 @@ export async function startApp(options: {
       log('If your phone cannot open the page, allow Node.js through Windows Firewall for private networks.');
     }
   }
-  page = renderPage({
+  const pageContent = {
     setupLines,
     setupReady: setup.kind === 'ready',
     phone: phoneUrl === undefined ? undefined : { url: phoneUrl, qrSvg: await QRCode.toString(phoneUrl, { type: 'svg' }) },
-  });
+  };
+  pages.pc = renderPage({ ...pageContent, onPc: true });
+  pages.phone = renderPage({ ...pageContent, onPc: false });
   if (options.openBrowser) {
     host.openUrl(`http://${LISTEN_HOST}:${ui.port}/?key=${uiKey}`);
     log('Opened the app in your browser.');

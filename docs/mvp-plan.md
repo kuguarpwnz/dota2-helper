@@ -173,7 +173,6 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - [ ] Add a settings field for the STRATZ token. The token stays on this machine.
 - [ ] Download item statistics from STRATZ with `itemStartingPurchase`, `itemFullPurchase`, and `itemBootPurchase`, filtered by hero, position, and rank bracket. Each row has an item, a time, a match count, and a win count. Fetch a hero the first time you play it, and cache the result per hero, position, bracket, and patch.
 - [ ] Send `User-Agent: STRATZ_API` with every STRATZ request, because Cloudflare blocks requests without it.
-- [ ] Show "Data from STRATZ and OpenDota" with links on the settings page. The free STRATZ token terms ask for a link back.
 - [ ] When there is no STRATZ token, fall back to OpenDota. Its item popularity has purchase counts per game phase from the hero's 100 most recent parsed matches, and its item timings have win rates for items that cost 1,400 gold or more. Neither has positions.
 - [ ] Pick your rank bracket from your OpenDota rank, using the account ID from GSI. Map it to the STRATZ bracket groups, Herald and Guardian, Crusader and Archon, Legend and Ancient, or Divine and Immortal. If the profile is private or has no rank, use a bracket setting.
 - [ ] Bundle a small data snapshot in the repository, so the app works offline and the tests never call the network.
@@ -236,6 +235,7 @@ Each decision has a default. The plan assumes the default until you say otherwis
 - [ ] Build the hero threat table for every hero by hand. A script that guesses threats from OpenDota ability text gives a first draft, and the reference tool's list (MIT licensed) covers about 60 heroes. Review every row, because the script draft is wrong for some heroes. It missed Riki and tagged Enchantress as an illusion hero.
 - [ ] Add `npm run compare -- <recording>`, a developer tool. It replays a recorded match through every algorithm and prints their suggestions side by side, once per game minute. A change to an algorithm then shows exactly what it changed, without playing a match.
 - [ ] The phone shows every enabled algorithm as its own short list under its name. All algorithms are enabled by default, and a switch on the phone turns each one off or on. The choice is saved like the match setup.
+- [ ] Under the suggestions, show a footer that credits the data sources in use, with links, for example "Data from STRATZ and OpenDota". The free STRATZ token terms ask for a link back.
 
 **You see.**
 

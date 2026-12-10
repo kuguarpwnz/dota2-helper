@@ -4,22 +4,37 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Hero } from '../data/heroes.ts';
 import type { Item } from '../data/items.ts';
+import { parseStratzToken, type StratzStatus } from '../data/stratz.ts';
 import type { MatchState } from '../gsi/match.ts';
+import { isJsonObject } from '../gsi/snapshot.ts';
 import { parseSetupAction, type MatchSetup, type SetupAction } from '../match-setup/match-setup.ts';
 import { readBody } from '../read-body.ts';
+import { isLoopback } from './lan.ts';
 import { PAGE_CSP } from './page.ts';
 
-export type PageState = { match: MatchState; setup: MatchSetup; serverTime: number };
+type CurrentState = { match: MatchState; setup: MatchSetup; stratz: StratzStatus };
+export type PageState = CurrentState & { serverTime: number };
 export type UiServer = { port: number; publish(): void; close(): Promise<void> };
 
 const LISTEN_HOST = '0.0.0.0';
 const COOKIE_NAME = 'dota2_helper_key';
 const HEARTBEAT_MS = 10_000;
 const MAX_SETUP_BODY_BYTES = 16 * 1024;
+const MAX_TOKEN_BODY_BYTES = 8 * 1024;
+const PC_ONLY = 'Only this PC can change the STRATZ token. Open the app on the PC.';
+const BAD_TOKEN = 'That does not look like a STRATZ token. Copy it again from stratz.com/api.';
 const HTML = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' };
 const JSON_TYPE = 'application/json';
 const LIST_HEADERS = { 'content-type': JSON_TYPE, 'cache-control': 'no-cache' };
-const ROUTES = new Set(['GET /', 'GET /events', 'GET /heroes.json', 'GET /items.json', 'POST /setup']);
+const ROUTES = new Set([
+  'GET /',
+  'GET /events',
+  'GET /heroes.json',
+  'GET /items.json',
+  'POST /setup',
+  'POST /stratz-token',
+  'DELETE /stratz-token',
+]);
 
 const UNAUTHORIZED_PAGE = `<!doctype html>
 <html lang="en">
@@ -33,11 +48,12 @@ const UNAUTHORIZED_PAGE = `<!doctype html>
 export async function startUiServer(options: {
   port: number;
   key: string;
-  page: () => string;
+  page: (onPc: boolean) => string;
   heroes: Hero[];
   items: Item[];
-  current: () => { match: MatchState; setup: MatchSetup };
+  current: () => CurrentState;
   changeSetup: (action: SetupAction) => { setup: MatchSetup } | { error: string };
+  setStratzToken: (token: string | undefined) => Promise<{ stratz: StratzStatus } | { error: string }>;
 }): Promise<UiServer> {
   const key = Buffer.from(options.key);
   const heroesJson = JSON.stringify(options.heroes);
@@ -68,20 +84,39 @@ export async function startUiServer(options: {
   }
 
   async function handleSetup(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== JSON_TYPE) return send(res, 415);
+    if (!isJsonRequest(req)) return send(res, 415);
     if (!isSameOrigin(req.headers.origin, req.headers.host)) return send(res, 403);
     const body = await readBody(req, MAX_SETUP_BODY_BYTES);
     if (body === undefined) return send(res, 413);
     const action = parseSetupAction(parseJson(body.toString('utf8')));
     const result = action === undefined ? { error: 'The app did not understand that change.' } : options.changeSetup(action);
     if ('setup' in result) broadcast();
-    send(res, 'setup' in result ? 200 : 400, JSON.stringify(result), { 'content-type': JSON_TYPE });
+    sendJson(res, 'setup' in result ? 200 : 400, result);
+  }
+
+  async function handleStratzToken(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    if (!isSameOrigin(req.headers.origin, req.headers.host)) return send(res, 403);
+    let token: string | undefined;
+    if (req.method === 'POST') {
+      if (!isJsonRequest(req)) return send(res, 415);
+      const body = await readBody(req, MAX_TOKEN_BODY_BYTES);
+      if (body === undefined) return send(res, 413);
+      const raw = parseJson(body.toString('utf8'));
+      token = parseStratzToken(isJsonObject(raw) ? raw.token : undefined);
+      if (token === undefined) return sendJson(res, 400, { error: BAD_TOKEN });
+    }
+    const result = await options.setStratzToken(token);
+    if ('error' in result) return sendJson(res, 422, result);
+    broadcast();
+    sendJson(res, 200, result);
   }
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const route = `${req.method} ${url.pathname}`;
     if (!ROUTES.has(route)) return send(res, 404);
+    const onPc = isLoopback(req.socket.remoteAddress);
+    if (url.pathname === '/stratz-token' && !onPc) return sendJson(res, 403, { error: PC_ONLY });
     if (route === 'GET /' && url.searchParams.has('key')) {
       if (!isKey(url.searchParams.get('key'))) return send(res, 401, UNAUTHORIZED_PAGE, HTML);
       return send(res, 303, '', {
@@ -99,8 +134,11 @@ export async function startUiServer(options: {
         return send(res, 200, itemsJson, LIST_HEADERS);
       case 'POST /setup':
         return void handleSetup(req, res).catch(() => send(res, 500));
+      case 'POST /stratz-token':
+      case 'DELETE /stratz-token':
+        return void handleStratzToken(req, res).catch(() => send(res, 500));
       default:
-        return send(res, 200, options.page(), { ...HTML, 'content-security-policy': PAGE_CSP });
+        return send(res, 200, options.page(onPc), { ...HTML, 'content-security-policy': PAGE_CSP });
     }
   });
 
@@ -119,6 +157,10 @@ export async function startUiServer(options: {
         server.closeAllConnections();
       }),
   };
+}
+
+function isJsonRequest(req: http.IncomingMessage): boolean {
+  return req.headers['content-type']?.split(';')[0].trim().toLowerCase() === JSON_TYPE;
 }
 
 function isSameOrigin(origin: string | undefined, host: string | undefined): boolean {
@@ -144,6 +186,10 @@ function cookieValue(header: string | undefined, name: string): string | undefin
     if (separator !== -1 && pair.slice(0, separator).trim() === name) return pair.slice(separator + 1).trim();
   }
   return undefined;
+}
+
+function sendJson(res: http.ServerResponse, status: number, body: unknown): void {
+  send(res, status, JSON.stringify(body), { 'content-type': JSON_TYPE });
 }
 
 function send(res: http.ServerResponse, status: number, body = '', headers: http.OutgoingHttpHeaders = {}): void {

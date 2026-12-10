@@ -36,6 +36,7 @@ function fakeHost(homeDir: string, overrides: Partial<Host> = {}): Host {
     openUrl: () => undefined,
     networkInterfaces: () => ({}),
     fetchJson: () => Promise.reject(new Error('offline')),
+    postJson: () => Promise.reject(new Error('offline')),
     ...overrides,
   };
 }
