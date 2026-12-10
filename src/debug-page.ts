@@ -37,6 +37,7 @@ function render(state) {
     ['Match ID', state.matchId],
     ['Clock', clock(s.clockTime)],
     ['Hero', s.hero && s.hero.name + ', level ' + s.hero.level + (s.hero.alive ? '' : ', dead')],
+    ['Score', s.score && s.score.kills + ' / ' + s.score.deaths + ' / ' + s.score.assists + ', last hits ' + s.score.lastHits + ', denies ' + s.score.denies],
     ['Gold', s.gold],
     ['Net worth', s.netWorth],
     ['GPM', s.gpm],

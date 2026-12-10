@@ -6,7 +6,8 @@ test('maps a full in-progress post', () => {
   const snapshot = parseGsiPost({
     provider: { name: 'Dota 2', appid: 570 },
     map: { matchid: '8123456789', clock_time: 754, game_state: 'DOTA_GAMERULES_STATE_GAME_IN_PROGRESS' },
-    player: { accountid: '39734273', steamid: '76561198000000001', name: 'someone', team_name: 'dire', gold: 812, gpm: 455, net_worth: 6420 },
+    player: { accountid: '39734273', steamid: '76561198000000001', name: 'someone', team_name: 'dire', gold: 812, gpm: 455, net_worth: 6420,
+      kills: 3, deaths: 5, assists: 9, last_hits: 140, denies: 12 },
     hero: { id: 1, name: 'npc_dota_hero_antimage', level: 11, alive: false },
     items: {
       slot0: { name: 'item_power_treads' },
@@ -29,6 +30,7 @@ test('maps a full in-progress post', () => {
     gold: 812,
     netWorth: 6420,
     gpm: 455,
+    score: { kills: 3, deaths: 5, assists: 9, lastHits: 140, denies: 12 },
     items: {
       inventory: ['power_treads', 'bfury', null, 'magic_wand', null, null],
       backpack: ['branches', null, null],
@@ -60,7 +62,7 @@ test('hero selection without a hero block parses with no hero and no items', () 
 test('an unknown game_state and odd field types become undefined', () => {
   const snapshot = parseGsiPost({
     map: { matchid: 42, clock_time: '12', game_state: 'DOTA_GAMERULES_STATE_SOMETHING_NEW' },
-    player: { gold: null, team_name: 'neutral' },
+    player: { gold: null, team_name: 'neutral', kills: '3', deaths: 0, assists: 0, last_hits: 0, denies: 0 },
     hero: { id: 1, name: 'antimage', level: 3, alive: true },
     items: 'nope',
   });
@@ -70,6 +72,7 @@ test('an unknown game_state and odd field types become undefined', () => {
   assert.equal(snapshot.clockTime, undefined);
   assert.equal(snapshot.gold, undefined);
   assert.equal(snapshot.team, undefined);
+  assert.equal(snapshot.score, undefined);
   assert.equal(snapshot.hero, undefined);
   assert.equal(snapshot.items, undefined);
   assert.equal(parseGsiPost({ map: { game_state: 'constructor' } }).phase, undefined);
