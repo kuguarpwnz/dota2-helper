@@ -1,4 +1,5 @@
-import { appDataDir, ensureGsiConfig, ensureToken } from './gsi-config.ts';
+import { appDataDir, ensureSecret } from './app-data.ts';
+import { ensureGsiConfig } from './gsi-config.ts';
 import type { Host } from './host.ts';
 import { checkLaunchOptions } from './launch-options.ts';
 import { findDota, findSteamRoots, steamRootCandidates, type DotaInstall } from './steam.ts';
@@ -19,7 +20,7 @@ export function runSetup(host: Host): SetupStatus {
 
   let config: { path: string; changed: boolean };
   try {
-    config = ensureGsiConfig(dota.gsiDir, ensureToken(appDataDir(host)));
+    config = ensureGsiConfig(dota.gsiDir, ensureSecret(appDataDir(host), 'gsi-token'));
   } catch (error) {
     return { kind: 'config-write-failed', dota, reason: error instanceof Error ? error.message : String(error) };
   }

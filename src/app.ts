@@ -2,16 +2,20 @@ import crypto from 'node:crypto';
 import { once } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import QRCode from 'qrcode';
 import packageJson from '../package.json' with { type: 'json' };
 import { DEBUG_PAGE, DEBUG_PAGE_CSP } from './debug-page.ts';
 import { advanceMatch, INITIAL_MATCH, type MatchEvent } from './gsi/match.ts';
 import { createRecorder } from './gsi/recorder.ts';
 import { GsiParseError, isJsonObject, parseGsiPost, type GsiSnapshot } from './gsi/snapshot.ts';
-import { appDataDir, ensureToken } from './setup/gsi-config.ts';
+import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
 import { describeSetup, runSetup } from './setup/setup.ts';
+import { lanAddresses } from './ui/lan.ts';
+import { renderPage } from './ui/page.ts';
+import { startUiServer } from './ui/server.ts';
 
-export type App = { port: number; close(): Promise<void> };
+export type App = { port: number; uiPort: number; close(): Promise<void> };
 
 const LISTEN_HOST = '127.0.0.1';
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -22,15 +26,23 @@ const describeEvent = (event: MatchEvent) =>
 export async function startApp(options: {
   host: Host;
   port: number;
+  uiPort: number;
   recordTo: string | undefined;
+  openBrowser: boolean;
   log: (line: string) => void;
 }): Promise<App> {
   const { host, log } = options;
   log(`dota2-helper ${packageJson.version} started on ${host.platform}, Node ${process.version}`);
-  for (const line of describeSetup(runSetup(host))) log(line);
-  const token = Buffer.from(ensureToken(appDataDir(host)));
+  const setup = runSetup(host);
+  const setupLines = describeSetup(setup);
+  for (const line of setupLines) log(line);
+  const dataDir = appDataDir(host);
+  const token = Buffer.from(ensureSecret(dataDir, 'gsi-token'));
+  const uiKey = ensureSecret(dataDir, 'ui-key');
 
   let match = INITIAL_MATCH;
+  let page = '';
+  const ui = await startUiServer({ port: options.uiPort, key: uiKey, page: () => page, currentMatch: () => match });
   let recorder: ReturnType<typeof createRecorder> | undefined;
   let port = 0;
 
@@ -55,6 +67,7 @@ export async function startApp(options: {
     const next = advanceMatch(match, snapshot, Date.now());
     match = next.state;
     for (const event of next.events) log(describeEvent(event));
+    ui.publish(match);
     send(res, 200);
   }
 
@@ -81,9 +94,36 @@ export async function startApp(options: {
   });
 
   server.listen(options.port, LISTEN_HOST);
-  await once(server, 'listening');
+  try {
+    await once(server, 'listening');
+  } catch (error) {
+    await ui.close();
+    throw error;
+  }
   port = (server.address() as AddressInfo).port;
   log(`Debug page: http://${LISTEN_HOST}:${port}/debug`);
+
+  const [phoneAddress, ...otherAddresses] = lanAddresses(host.networkInterfaces());
+  const phoneUrl = phoneAddress === undefined ? undefined : `http://${phoneAddress}:${ui.port}/?key=${uiKey}`;
+  if (phoneUrl === undefined) {
+    log('No network address found, so only this PC can open the app.');
+  } else {
+    log(`Open on your phone (same Wi-Fi): ${phoneUrl}`);
+    log((await QRCode.toString(phoneUrl, { type: 'terminal', small: true })).trimEnd());
+    if (otherAddresses.length > 0) log(`Other addresses: ${otherAddresses.join(', ')}`);
+    if (host.platform === 'win32') {
+      log('If your phone cannot open the page, allow Node.js through Windows Firewall for private networks.');
+    }
+  }
+  page = renderPage({
+    setupLines,
+    setupReady: setup.kind === 'ready',
+    phone: phoneUrl === undefined ? undefined : { url: phoneUrl, qrSvg: await QRCode.toString(phoneUrl, { type: 'svg' }) },
+  });
+  if (options.openBrowser) {
+    host.openUrl(`http://${LISTEN_HOST}:${ui.port}/?key=${uiKey}`);
+    log('Opened the app in your browser.');
+  }
 
   if (options.recordTo !== undefined) {
     recorder = createRecorder(options.recordTo);
@@ -92,11 +132,16 @@ export async function startApp(options: {
 
   return {
     port,
-    close: () =>
-      new Promise((resolve, reject) => {
-        server.close((error) => (error ? reject(error) : resolve()));
-        server.closeAllConnections();
-      }),
+    uiPort: ui.port,
+    close: async () => {
+      await Promise.all([
+        ui.close(),
+        new Promise<void>((resolve, reject) => {
+          server.close((error) => (error ? reject(error) : resolve()));
+          server.closeAllConnections();
+        }),
+      ]);
+    },
   };
 }
 

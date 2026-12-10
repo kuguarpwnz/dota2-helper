@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
 
 export type Host = {
@@ -6,6 +6,8 @@ export type Host = {
   homeDir: string;
   env: NodeJS.ProcessEnv;
   readWindowsSteamPath: () => string | undefined;
+  openUrl: (url: string) => void;
+  networkInterfaces: () => NodeJS.Dict<os.NetworkInterfaceInfo[]>;
 };
 
 export function realHost(): Host {
@@ -14,6 +16,8 @@ export function realHost(): Host {
     homeDir: os.homedir(),
     env: process.env,
     readWindowsSteamPath,
+    openUrl,
+    networkInterfaces: os.networkInterfaces,
   };
 }
 
@@ -24,4 +28,14 @@ function readWindowsSteamPath(): string | undefined {
   });
   if (result.status !== 0) return undefined;
   return /SteamPath\s+REG_SZ\s+(.+)$/m.exec(result.stdout)?.[1]?.trim() || undefined;
+}
+
+function openUrl(url: string): void {
+  const [command, args] =
+    process.platform === 'win32'
+      ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+      : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
+  const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true });
+  child.on('error', () => undefined);
+  child.unref();
 }

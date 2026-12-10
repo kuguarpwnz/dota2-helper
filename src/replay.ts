@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import { replayRecording } from './gsi/replay.ts';
-import { appDataDir, ensureToken, GSI_PORT } from './setup/gsi-config.ts';
+import { appDataDir, ensureSecret } from './setup/app-data.ts';
+import { GSI_PORT } from './setup/gsi-config.ts';
 import { realHost } from './setup/host.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { speed: { type: 'string', default: '1' } } });
@@ -10,7 +11,7 @@ if (positionals.length !== 1 || !(speed > 0) || !Number.isFinite(speed)) {
   process.exit(1);
 }
 
-const token = ensureToken(appDataDir(realHost()));
+const token = ensureSecret(appDataDir(realHost()), 'gsi-token');
 const startedAt = performance.now();
 try {
   const { posts } = await replayRecording({ file: positionals[0], port: GSI_PORT, token, speed });
