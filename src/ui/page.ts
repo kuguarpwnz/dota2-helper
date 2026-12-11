@@ -132,6 +132,7 @@ export function renderPage({ phone }: PageContent): string {
   .build-item:first-child { border-top: 0; }
   .build-item img { grid-row: span 3; width: 60px; height: 44px; object-fit: cover; border-radius: 4px; background: #121417; }
   .build-item .name { font-weight: 600; }
+  .build-item.long-shot .name { font-weight: 400; color: #9aa4b1; }
   .build-item .gold { font-size: 0.875rem; }
   .build-item .gold.ready { color: #5fd38d; }
   .build-note { margin: 0.5rem 0 0; font-size: 0.8125rem; }
@@ -541,7 +542,7 @@ function goldLine(step) {
 }
 
 function buildRow(step) {
-  const row = element('li', 'build-item');
+  const row = element('li', 'build-item' + (step.confident ? '' : ' long-shot'));
   const icon = element('img');
   setIcon(icon, step.item);
   const share = 'In ' + Math.round(step.share * 100) + '% of games';

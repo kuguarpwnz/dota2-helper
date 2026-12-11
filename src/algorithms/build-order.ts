@@ -13,7 +13,7 @@ export type BuildInput = {
   gold: number | undefined;
 };
 
-export type BuildStep = { item: string; share: number; minute: number | undefined };
+export type BuildStep = { item: string; share: number; minute: number | undefined; confident: boolean };
 
 export type Suggestion = BuildStep & {
   cost: number | undefined;
@@ -28,7 +28,11 @@ export type Suggestion = BuildStep & {
 
 export type BuildSuggestions = { source: string; suggestions: Suggestion[] };
 
-export const CORE_SHARE = 0.5;
+// A step at or above this share of the top item's count is shown as a confident pick, not a long shot.
+export const CONFIDENT_SHARE = 0.4;
+// Below this share of the top item's count, an item is noise, not a real pattern. An absolute count would
+// work for a small sample but let through hundreds of one-off purchases once a hero has tens of thousands of games.
+export const MIN_SHARE = 0.05;
 export const SHOWN = 3;
 
 // Bought again and again or used up, so owning one never means the build moved on.
@@ -69,7 +73,8 @@ function weightedMedian(points: { minute: number; count: number }[]): number | u
   return undefined;
 }
 
-// The items bought in at least half as many games as the most bought item, in the order of their usual purchase minute.
+// Every item bought enough times to not be a fluke, in the order of their usual purchase minute.
+// Confident steps are close to universal; the rest are long shots, worth naming but not following blindly.
 export function buildOrder(slice: StatsSlice): BuildStep[] {
   const byItem = new Map<string, { count: number; points: { minute: number; count: number }[] }>();
   for (const row of slice.rows) {
@@ -82,8 +87,8 @@ export function buildOrder(slice: StatsSlice): BuildStep[] {
   const top = Math.max(0, ...[...byItem.values()].map((entry) => entry.count));
   if (top === 0) return [];
   const steps = [...byItem]
-    .filter(([, entry]) => entry.count >= top * CORE_SHARE)
-    .map(([item, entry]) => ({ item, share: entry.count / top, minute: weightedMedian(entry.points) }));
+    .map(([item, entry]) => ({ item, share: entry.count / top, minute: weightedMedian(entry.points), confident: entry.count / top >= CONFIDENT_SHARE }))
+    .filter((step) => step.share >= MIN_SHARE);
   return steps.toSorted((a, b) => (a.minute ?? Infinity) - (b.minute ?? Infinity) || b.share - a.share);
 }
 
