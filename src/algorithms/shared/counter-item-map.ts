@@ -6,7 +6,11 @@ import type { ThreatTag } from './hero-threats.ts';
 // Black King Bar against magical threats and disables/silences that are cast as spells,
 // armor and reflection against physical burst, and burn against healing.
 export const COUNTER_ITEMS: Record<ThreatTag, string[]> = {
-  evasion: ['monkey_king_bar', 'bloodthorn', 'mjollnir'],
+  // Mjollnir's Chain Lightning "pierces evasion", but only the proc's own bolt - the attack
+  // that triggers it is still subject to the target's evasion like any other attack. It doesn't
+  // make your hits land, only the occasional bonus damage when one already did. MKB and
+  // Bloodthorn make the attack itself unmissable, which is what actually answers this threat.
+  evasion: ['monkey_king_bar', 'bloodthorn'],
   invisibility: ['ward_sentry', 'gem', 'dust'],
   illusions: ['bfury', 'mjollnir', 'maelstrom', 'radiance'],
   magic_burst: ['black_king_bar', 'pipe', 'glimmer_cape', 'aeon_disk', 'blade_mail'],
