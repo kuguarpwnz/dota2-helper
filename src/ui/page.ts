@@ -89,6 +89,20 @@ export function renderPage({ phone }: PageContent): string {
     #settings[data-view="list"] .settings-content, #settings[data-view="section"] .settings-nav { display: none; }
     .settings-head .close-settings, .settings-back { display: inline-flex; }
   }
+  #add-enemy {
+    width: min(28rem, calc(100% - 2rem)); height: min(32rem, calc(100% - 2rem)); padding: 0.75rem 1rem 1rem;
+    color: inherit; background: #1c1f24; border: 1px solid #3a3f47; border-radius: 8px;
+  }
+  #add-enemy[open] { display: flex; flex-direction: column; gap: 0.5rem; }
+  #add-enemy::backdrop { background: rgb(0 0 0 / 0.6); }
+  .add-enemy-head { display: flex; align-items: center; justify-content: space-between; }
+  .add-enemy-head h2 { margin: 0; }
+  .close-add-enemy { padding: 0.1rem 0.5rem; font-size: 1.25rem; line-height: 1; }
+  #hero-grid { flex: 1; min-height: 0; overflow-y: auto; }
+  .enemies-actions { display: flex; gap: 0.5rem; }
+  @media (max-width: 639px) {
+    #add-enemy { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  }
   #badge { font-size: 0.875rem; padding: 0.25rem 0.6rem; border-radius: 999px; background: #3a3f47; }
   #badge[data-status="connected"] { background: #1f6f3f; }
   #badge[data-status="lost"] { background: #8a2a2a; }
@@ -248,16 +262,22 @@ export function renderPage({ phone }: PageContent): string {
     <div id="my-position" class="positions"></div>
     <h3 id="enemies-title">Enemies (0/5)</h3>
     <ol id="enemies"></ol>
-    <button id="clear-enemies" type="button" hidden>Clear enemies</button>
-    <p id="heroes-unavailable" hidden>Hero list unavailable. Restart the app when you are online.</p>
-    <div id="add-enemy" hidden>
-      <h3>Add enemy</h3>
-      <input id="hero-search" type="search" autocomplete="off" placeholder="Search heroes" aria-label="Search heroes">
-      <div id="hero-grid"></div>
+    <div class="enemies-actions">
+      <button id="open-add-enemy" type="button" hidden>Add enemy</button>
+      <button id="clear-enemies" type="button" hidden>Clear enemies</button>
     </div>
+    <p id="heroes-unavailable" hidden>Hero list unavailable. Restart the app when you are online.</p>
   </section>
 </main>
 ${settingsDialog(phone)}
+<dialog id="add-enemy" aria-labelledby="add-enemy-title">
+  <div class="add-enemy-head">
+    <h2 id="add-enemy-title">Add enemy</h2>
+    <button class="close-add-enemy" type="button" aria-label="Close">&times;</button>
+  </div>
+  <input id="hero-search" type="search" autocomplete="off" placeholder="Search heroes" aria-label="Search heroes">
+  <div id="hero-grid"></div>
+</dialog>
 <script>
 const CONNECTED_WITHIN_MS = 40000;
 const ERROR_MS = 4000;
@@ -291,7 +311,8 @@ const enemiesTitle = document.getElementById('enemies-title');
 const enemyList = document.getElementById('enemies');
 const clearEnemies = document.getElementById('clear-enemies');
 const heroesUnavailable = document.getElementById('heroes-unavailable');
-const addEnemy = document.getElementById('add-enemy');
+const addEnemyDialog = document.getElementById('add-enemy');
+const openAddEnemy = document.getElementById('open-add-enemy');
 const search = document.getElementById('hero-search');
 const heroGrid = document.getElementById('hero-grid');
 const stratzSection = document.getElementById('stratz');
@@ -516,7 +537,9 @@ function renderSetup({ match, setup: matchSetup }) {
   clearEnemies.hidden = count === 0;
   const unavailable = heroes !== undefined && heroes.length === 0;
   heroesUnavailable.hidden = !unavailable;
-  addEnemy.hidden = heroes === undefined || unavailable || count >= MAX_ENEMIES;
+  const canAddMore = heroes !== undefined && !unavailable && count < MAX_ENEMIES;
+  openAddEnemy.hidden = !canAddMore;
+  if (!canAddMore && addEnemyDialog.open) addEnemyDialog.close();
   filterHeroes();
 }
 
@@ -717,6 +740,17 @@ for (const button of settings.querySelectorAll('.settings-back')) button.onclick
 for (const button of settings.querySelectorAll('.close-settings')) button.onclick = () => settings.close();
 settings.addEventListener('click', (event) => {
   if (event.target === settings) settings.close();
+});
+
+openAddEnemy.onclick = () => {
+  search.value = '';
+  filterHeroes();
+  addEnemyDialog.showModal();
+  search.focus();
+};
+for (const button of addEnemyDialog.querySelectorAll('.close-add-enemy')) button.onclick = () => addEnemyDialog.close();
+addEnemyDialog.addEventListener('click', (event) => {
+  if (event.target === addEnemyDialog) addEnemyDialog.close();
 });
 
 clearEnemies.onclick = () => sendAction({ kind: 'clear-enemies' });
