@@ -12,6 +12,7 @@
     "replay": "node src/replay.ts",
     "generate:hero-threats": "node src/generate-hero-threats.ts",
     "fetch:hero-ability-data": "node src/generate-hero-threats-data.ts",
+    "generate:hero-names": "node src/generate-hero-names.ts",
     "typecheck": "tsc",
     "lint": "eslint .",
     "test": "node --test"
