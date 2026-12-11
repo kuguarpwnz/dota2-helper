@@ -10,6 +10,7 @@
     "start": "node src/main.ts",
     "dev": "node src/main.ts --record --no-open",
     "replay": "node src/replay.ts",
+    "generate:hero-threats": "node src/generate-hero-threats.ts",
     "typecheck": "tsc",
     "lint": "eslint .",
     "test": "node --test"
