@@ -3,14 +3,17 @@ import type { ThreatTag } from './hero-threats.ts';
 
 // Standard Dota itemization for each threat, independent of any one hero or patch:
 // true strike against evasion, detection against invisibility, AOE against illusions,
-// Black King Bar against most magical threats, armor and reflection against physical
-// burst, dispel/block against disables and silences, and burn against healing.
+// Black King Bar against magical threats and disables/silences that are cast as spells,
+// armor and reflection against physical burst, and burn against healing.
 export const COUNTER_ITEMS: Record<ThreatTag, string[]> = {
   evasion: ['monkey_king_bar', 'bloodthorn', 'mjollnir'],
   invisibility: ['ward_sentry', 'gem', 'dust'],
   illusions: ['bfury', 'mjollnir', 'maelstrom', 'radiance'],
   magic_burst: ['black_king_bar', 'pipe', 'glimmer_cape', 'aeon_disk', 'blade_mail'],
-  physical_burst: ['black_king_bar', 'assault', 'blade_mail', 'hurricane_pike', 'aeon_disk'],
+  // Black King Bar gives magic resistance and spell immunity, not physical damage reduction -
+  // it only helps against physical burst indirectly, by blocking the disables that set it up.
+  // That's the disables tag's job; it doesn't belong here too.
+  physical_burst: ['assault', 'blade_mail', 'hurricane_pike', 'aeon_disk'],
   disables: ['black_king_bar', 'lotus_orb', 'sphere'],
   silences: ['black_king_bar', 'lotus_orb', 'sphere'],
   // Urn of Shadows itself only deals damage; only its upgrade, Spirit Vessel, reduces healing.
