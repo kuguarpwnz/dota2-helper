@@ -235,10 +235,10 @@ A first prototype runs ahead of the runner. `src/algorithms/build-order.ts` show
 - [x] Shared helper, gold. Mark each item "buy now" or "save for". When the full item is out of reach, show the next component you can afford.
 - [x] Shared helper, build order. List the build items of your hero and position in order, and return the first one you do not own.
 - [ ] Algorithm 1, "Popular now," is the baseline. It ranks the items players of your hero buy around the current minute and skips what you own. Every other algorithm must beat it.
-- [ ] Algorithm 2, "Stats and counters," follows three rules and uses the shared helpers.
-  - [ ] Rule 1, the build order. Put the next build item first and the build items after it next, in order. The clock does not move a build item.
-  - [ ] Rule 2, counters. Tag each enemy hero with threats such as evasion, invisibility, illusions, magic burst, physical burst, disables, silences, healing, and mana burn. Weight each threat by the enemy's position, so a position 1 threat counts more than a position 5 threat. Map each threat to its counter items.
-  - [ ] Rule 3, fit. Keep a counter item only if players of your hero and position buy it often enough. This rule keeps Assault Cuirass off Crystal Maiden.
+- [x] Algorithm 2, "Stats and counters," follows three rules and uses the shared helpers. `src/algorithms/stats-and-counters.ts`; not yet wired to the phone, which needs the tab bar below.
+  - [x] Rule 1, the build order. Put the next build item first and the build items after it next, in order. The clock does not move a build item.
+  - [x] Rule 2, counters. Tag each enemy hero with threats such as evasion, invisibility, illusions, magic burst, physical burst, disables, silences, healing, and mana burn. Weight each threat by the enemy's position, so a position 1 threat counts more than a position 5 threat. Map each threat to its counter items. An item two enemies' threats both call for outscores one only one enemy calls for.
+  - [x] Rule 3, fit. Keep a counter item only if players of your hero and position buy it often enough. This rule keeps Assault Cuirass off Crystal Maiden.
 - [x] Build the hero threat table. `npm run generate:hero-threats` tags each hero from OpenDota's own ability data (behavior, damage type, and description text), not a hand guess, and writes `src/algorithms/shared/hero-threats.ts`. Covers all current heroes. Spot-checked against known kits (Riki's invisibility, Phantom Assassin's evasion, Naga Siren's illusions, Axe's taunt) while tuning the rules; some rows may still be off for less common wording and are correctable by refining a rule and regenerating, not by hand-editing the table.
 - [ ] Add `npm run compare -- <recording>`, a developer tool. It replays a recorded match through every algorithm and prints their suggestions side by side, once per game minute. A change to an algorithm then shows exactly what it changed, without playing a match.
 - [ ] The phone shows every enabled algorithm as its own short list under its name. All algorithms are enabled by default, and a switch on the phone turns each one off or on. The choice is saved like the match setup.
@@ -263,8 +263,8 @@ A first prototype runs ahead of the runner. `src/algorithms/build-order.ts` show
   - [ ] Buying a component of a shown item keeps that item on top, marked "Finish", until you complete it.
   - [ ] A new item that scores 10% higher does not replace a shown one, and one that scores 20% higher does.
 - [ ] Table tests for "Stats and counters" run one scenario each.
-  - [ ] Sven against Phantom Assassin lists an evasion counter that Sven players buy, such as Monkey King Bar.
-  - [ ] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
+  - [x] Sven against Phantom Assassin lists an evasion counter that Sven players buy, such as Monkey King Bar.
+  - [x] Crystal Maiden against Phantom Assassin does not list Assault Cuirass.
   - [x] A component you hold lowers the gold still needed for its parent item.
   - [ ] With no STRATZ token, both algorithms still return suggestions from OpenDota data, and "Stats and counters" still applies the counter rules.
   - [x] Anti-Mage carry at minute 25 without Battle Fury lists Battle Fury first.
