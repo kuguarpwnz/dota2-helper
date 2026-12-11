@@ -9,11 +9,12 @@ export const COUNTER_ITEMS: Record<ThreatTag, string[]> = {
   evasion: ['monkey_king_bar', 'bloodthorn', 'mjollnir'],
   invisibility: ['ward_sentry', 'gem', 'dust'],
   illusions: ['bfury', 'mjollnir', 'maelstrom', 'radiance'],
-  magic_burst: ['black_king_bar', 'pipe', 'glimmer_cape', 'aeon_disk'],
-  physical_burst: ['black_king_bar', 'assault', 'blade_mail', 'hurricane_pike'],
-  disables: ['black_king_bar', 'lotus_orb'],
-  silences: ['black_king_bar', 'lotus_orb'],
-  healing: ['spirit_vessel', 'urn_of_shadows'],
+  magic_burst: ['black_king_bar', 'pipe', 'glimmer_cape', 'aeon_disk', 'blade_mail'],
+  physical_burst: ['black_king_bar', 'assault', 'blade_mail', 'hurricane_pike', 'aeon_disk'],
+  disables: ['black_king_bar', 'lotus_orb', 'sphere'],
+  silences: ['black_king_bar', 'lotus_orb', 'sphere'],
+  // Urn of Shadows itself only deals damage; only its upgrade, Spirit Vessel, reduces healing.
+  healing: ['spirit_vessel'],
   mana_burn: ['black_king_bar'],
 };
 
