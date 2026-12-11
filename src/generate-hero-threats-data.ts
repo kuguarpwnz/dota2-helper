@@ -1,7 +1,8 @@
 // Dev tool, not part of the running app. Fetches every hero's non-hidden abilities from
-// OpenDota's constants and writes their real text (name, description, behavior, damage type),
-// the tags that can be read off that data mechanically (no judgment call: `channeled`,
-// `magic_burst`, `physical_burst`), and the tags already assigned by the committed table. The
+// OpenDota's constants and writes their real text (name, description, behavior, damage type,
+// whether it pierces Black King Bar), the tags that can be read off that data mechanically (no
+// judgment call: `channeled`, `magic_burst`, `physical_burst`), and the tags already assigned by
+// the committed table. The
 // committed tags are the baseline, already derived from this same real data — this file is
 // for a review pass that only adds or fixes what the baseline got wrong or missed, reading the
 // real description text, not a from-scratch re-tagging. See .claude/commands/regenerate-hero-threats.md.
@@ -18,6 +19,7 @@ type Ability = {
   desc?: string;
   behavior?: string | string[];
   dmg_type?: string;
+  bkbpierce?: string;
 };
 
 // Tags a plain field check can prove, with no reading comprehension involved.
@@ -71,6 +73,9 @@ const rows = heroes
         desc: typeof ability.desc === 'string' ? ability.desc : undefined,
         behavior: behaviorsOf(ability),
         dmgType: typeof ability.dmg_type === 'string' ? ability.dmg_type : undefined,
+        // Whether this ability pierces Black King Bar's spell immunity - missing or unset means
+        // it doesn't (OpenDota only sets this field to flag the exceptions, e.g. Black Hole).
+        bkbPierces: ability.bkbpierce === 'Yes',
         structuralTags: structuralTagsOf(ability),
       }];
     });

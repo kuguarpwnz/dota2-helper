@@ -13,133 +13,147 @@ export type ThreatTag =
   | 'healing'
   | 'mana_burn';
 
-export const HERO_THREATS: Record<number, ThreatTag[]> = {
-  1: ['disables', 'magic_burst', 'mana_burn'], // Anti-Mage
-  2: ['disables'], // Axe
-  3: ['disables', 'healing', 'mana_burn'], // Bane
-  4: ['healing', 'silences'], // Bloodseeker
-  5: ['disables', 'magic_burst'], // Crystal Maiden
-  6: ['magic_burst', 'physical_burst', 'silences'], // Drow Ranger
-  7: ['disables', 'magic_burst'], // Earthshaker
-  8: ['healing', 'magic_burst', 'physical_burst'], // Juggernaut
-  9: ['disables', 'invisibility', 'magic_burst'], // Mirana
-  10: ['disables', 'magic_burst'], // Morphling
-  11: ['disables', 'magic_burst'], // Shadow Fiend
-  12: ['evasion', 'illusions', 'magic_burst'], // Phantom Lancer
-  13: ['disables', 'magic_burst', 'silences'], // Puck
-  14: ['disables', 'healing', 'magic_burst'], // Pudge
+// A disable or silence has no single generic answer: Black King Bar blocks most of them, but a
+// handful of signature ultimates (Black Hole, Chronosphere, Berserker's Call, Global Silence)
+// explicitly pierce it; Lotus Orb and Linken's Sphere only reflect/block a spell cast at a unit,
+// not one with no target or an area/point target (Ravage, Crippling Fear). blockableByBkb and
+// reflectable are true when at least one of the hero's disabling/silencing abilities has that
+// property, so each item is only suggested where it would actually do something.
+export type DisableEntry = { tag: 'disables' | 'silences'; blockableByBkb: boolean; reflectable: boolean };
+export type ThreatEntry = Exclude<ThreatTag, 'disables' | 'silences'> | DisableEntry;
+
+// The tag a ThreatEntry represents, whether it's a plain tag or a disable/silence with properties.
+export function tagOf(entry: ThreatEntry): ThreatTag {
+  return typeof entry === 'string' ? entry : entry.tag;
+}
+
+export const HERO_THREATS: Record<number, ThreatEntry[]> = {
+  1: ['magic_burst', 'mana_burn', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Anti-Mage
+  2: [{ tag: 'disables', blockableByBkb: false, reflectable: false }], // Axe
+  3: ['healing', 'mana_burn', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Bane
+  4: ['healing', { tag: 'silences', blockableByBkb: true, reflectable: false }], // Bloodseeker
+  5: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Crystal Maiden
+  6: ['magic_burst', 'physical_burst', { tag: 'silences', blockableByBkb: true, reflectable: false }], // Drow Ranger
+  7: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Earthshaker
+  8: ['magic_burst', 'physical_burst', 'healing'], // Juggernaut
+  9: ['magic_burst', 'invisibility', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Mirana
+  10: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Morphling
+  11: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Shadow Fiend
+  12: ['magic_burst', 'evasion', 'illusions'], // Phantom Lancer
+  13: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }, { tag: 'silences', blockableByBkb: true, reflectable: false }], // Puck
+  14: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: false, reflectable: true }], // Pudge
   15: ['magic_burst'], // Razor
-  16: ['disables', 'invisibility', 'magic_burst', 'physical_burst'], // Sand King
+  16: ['magic_burst', 'physical_burst', 'invisibility', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Sand King
   17: ['magic_burst'], // Storm Spirit
-  18: ['disables', 'magic_burst'], // Sven
-  19: ['disables', 'magic_burst', 'physical_burst'], // Tiny
-  20: ['disables', 'magic_burst'], // Vengeful Spirit
-  21: ['disables', 'evasion', 'magic_burst'], // Windranger
-  22: ['disables', 'magic_burst'], // Zeus
-  23: ['disables', 'magic_burst', 'physical_burst'], // Kunkka
-  25: ['disables', 'magic_burst'], // Lina
-  26: ['disables', 'magic_burst', 'mana_burn'], // Lion
-  27: ['disables', 'magic_burst', 'physical_burst'], // Shadow Shaman
-  28: ['disables'], // Slardar
-  29: ['disables', 'magic_burst'], // Tidehunter
-  30: ['disables', 'healing', 'invisibility', 'magic_burst'], // Witch Doctor
-  31: ['healing', 'magic_burst', 'mana_burn'], // Lich
-  32: ['invisibility', 'physical_burst', 'silences'], // Riki
-  33: ['disables', 'healing', 'magic_burst', 'physical_burst', 'silences'], // Enigma
+  18: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Sven
+  19: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Tiny
+  20: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Vengeful Spirit
+  21: ['magic_burst', 'evasion', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Windranger
+  22: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Zeus
+  23: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Kunkka
+  25: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Lina
+  26: ['magic_burst', 'mana_burn', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Lion
+  27: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Shadow Shaman
+  28: [{ tag: 'disables', blockableByBkb: true, reflectable: false }], // Slardar
+  29: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Tidehunter
+  30: ['magic_burst', 'healing', 'invisibility', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Witch Doctor
+  31: ['magic_burst', 'healing', 'mana_burn'], // Lich
+  32: ['physical_burst', 'invisibility', { tag: 'silences', blockableByBkb: true, reflectable: false }], // Riki
+  33: ['magic_burst', 'physical_burst', 'healing', { tag: 'disables', blockableByBkb: true, reflectable: true }, { tag: 'silences', blockableByBkb: false, reflectable: false }], // Enigma
   34: ['magic_burst'], // Tinker
-  35: ['disables', 'magic_burst'], // Sniper
-  36: ['disables', 'healing', 'magic_burst'], // Necrophos
-  37: ['disables', 'healing', 'magic_burst'], // Warlock
-  38: ['disables', 'magic_burst'], // Beastmaster
+  35: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Sniper
+  36: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Necrophos
+  37: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: false, reflectable: false }], // Warlock
+  38: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Beastmaster
   39: ['magic_burst'], // Queen of Pain
   40: ['magic_burst', 'physical_burst'], // Venomancer
-  41: ['disables', 'magic_burst'], // Faceless Void
-  42: ['disables', 'magic_burst'], // Wraith King
-  43: ['healing', 'magic_burst', 'silences'], // Death Prophet
-  44: ['evasion', 'invisibility', 'physical_burst'], // Phantom Assassin
-  45: ['disables', 'healing', 'magic_burst'], // Pugna
-  46: ['healing', 'invisibility', 'magic_burst'], // Templar Assassin
+  41: ['magic_burst', { tag: 'disables', blockableByBkb: false, reflectable: false }], // Faceless Void
+  42: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Wraith King
+  43: ['magic_burst', 'healing', { tag: 'silences', blockableByBkb: true, reflectable: false }], // Death Prophet
+  44: ['physical_burst', 'evasion', 'invisibility'], // Phantom Assassin
+  45: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Pugna
+  46: ['magic_burst', 'healing', 'invisibility'], // Templar Assassin
   47: ['magic_burst'], // Viper
-  48: ['disables', 'magic_burst'], // Luna
-  49: ['disables', 'healing', 'magic_burst'], // Dragon Knight
-  50: ['disables', 'healing', 'physical_burst'], // Dazzle
-  51: ['disables', 'magic_burst'], // Clockwerk
-  52: ['disables', 'magic_burst'], // Leshrac
-  53: ['disables', 'magic_burst', 'physical_burst'], // Nature's Prophet
-  54: ['healing', 'invisibility', 'magic_burst'], // Lifestealer
-  55: ['disables', 'healing', 'illusions', 'magic_burst'], // Dark Seer
-  56: ['healing', 'invisibility', 'physical_burst'], // Clinkz
+  48: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Luna
+  49: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Dragon Knight
+  50: ['physical_burst', 'healing', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Dazzle
+  51: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Clockwerk
+  52: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Leshrac
+  53: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Nature's Prophet
+  54: ['magic_burst', 'healing', 'invisibility'], // Lifestealer
+  55: ['magic_burst', 'healing', 'illusions', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Dark Seer
+  56: ['physical_burst', 'healing', 'invisibility'], // Clinkz
   57: ['healing'], // Omniknight
-  58: ['disables', 'healing'], // Enchantress
-  59: ['healing', 'magic_burst', 'silences'], // Huskar
-  60: ['disables', 'magic_burst', 'silences'], // Night Stalker
-  61: ['healing', 'magic_burst'], // Broodmother
-  62: ['disables', 'invisibility', 'magic_burst', 'physical_burst'], // Bounty Hunter
-  63: ['healing', 'invisibility', 'magic_burst', 'physical_burst'], // Weaver
-  64: ['disables', 'magic_burst'], // Jakiro
-  65: ['disables', 'magic_burst'], // Batrider
+  58: ['healing', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Enchantress
+  59: ['magic_burst', 'healing', { tag: 'silences', blockableByBkb: true, reflectable: false }], // Huskar
+  60: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }, { tag: 'silences', blockableByBkb: true, reflectable: false }], // Night Stalker
+  61: ['magic_burst', 'healing'], // Broodmother
+  62: ['magic_burst', 'physical_burst', 'invisibility', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Bounty Hunter
+  63: ['magic_burst', 'physical_burst', 'healing', 'invisibility'], // Weaver
+  64: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Jakiro
+  65: ['magic_burst', { tag: 'disables', blockableByBkb: false, reflectable: true }], // Batrider
   66: ['healing'], // Chen
-  67: ['illusions', 'magic_burst'], // Spectre
-  68: ['disables', 'magic_burst'], // Ancient Apparition
-  69: ['disables', 'magic_burst', 'silences'], // Doom
+  67: ['magic_burst', 'illusions'], // Spectre
+  68: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Ancient Apparition
+  69: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }, { tag: 'silences', blockableByBkb: false, reflectable: true }], // Doom
   70: ['magic_burst'], // Ursa
-  71: ['disables', 'magic_burst'], // Spirit Breaker
-  72: ['disables', 'magic_burst'], // Gyrocopter
-  73: ['disables', 'physical_burst'], // Alchemist
-  74: ['disables', 'invisibility', 'magic_burst', 'mana_burn', 'physical_burst'], // Invoker
-  75: ['magic_burst', 'silences'], // Silencer
-  76: ['disables', 'magic_burst', 'mana_burn'], // Outworld Devourer
+  71: ['magic_burst', { tag: 'disables', blockableByBkb: false, reflectable: false }], // Spirit Breaker
+  72: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Gyrocopter
+  73: ['physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Alchemist
+  74: ['magic_burst', 'physical_burst', 'invisibility', 'mana_burn', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Invoker
+  75: ['magic_burst', { tag: 'silences', blockableByBkb: true, reflectable: true }], // Silencer
+  76: ['magic_burst', 'mana_burn', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Outworld Devourer
   77: ['healing', 'invisibility'], // Lycan
-  78: ['evasion', 'magic_burst'], // Brewmaster
-  79: ['disables', 'healing', 'illusions', 'magic_burst'], // Shadow Demon
-  80: ['disables', 'magic_burst'], // Lone Druid
-  81: ['disables', 'illusions', 'magic_burst', 'physical_burst'], // Chaos Knight
-  82: ['disables', 'healing', 'illusions', 'magic_burst'], // Meepo
-  83: ['disables', 'healing', 'invisibility', 'magic_burst'], // Treant Protector
-  84: ['disables', 'magic_burst'], // Ogre Magi
-  85: ['healing', 'magic_burst', 'physical_burst', 'silences'], // Undying
-  86: ['disables', 'magic_burst'], // Rubick
-  87: ['magic_burst', 'silences'], // Disruptor
-  88: ['disables', 'invisibility', 'magic_burst', 'mana_burn'], // Nyx Assassin
-  89: ['disables', 'evasion', 'illusions'], // Naga Siren
-  90: ['healing', 'magic_burst'], // Keeper of the Light
-  91: ['disables', 'healing', 'magic_burst'], // Io
-  92: ['disables', 'healing', 'magic_burst'], // Visage
-  93: ['disables', 'invisibility', 'magic_burst', 'physical_burst'], // Slark
-  94: ['disables', 'magic_burst', 'mana_burn'], // Medusa
-  95: ['disables', 'magic_burst'], // Troll Warlord
-  96: ['disables', 'magic_burst'], // Centaur Warrunner
-  97: ['disables', 'magic_burst'], // Magnus
+  78: ['magic_burst', 'evasion'], // Brewmaster
+  79: ['magic_burst', 'healing', 'illusions', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Shadow Demon
+  80: ['magic_burst', { tag: 'disables', blockableByBkb: false, reflectable: false }], // Lone Druid
+  81: ['magic_burst', 'physical_burst', 'illusions', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Chaos Knight
+  82: ['magic_burst', 'healing', 'illusions', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Meepo
+  83: ['magic_burst', 'healing', 'invisibility', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Treant Protector
+  84: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Ogre Magi
+  85: ['magic_burst', 'physical_burst', 'healing', { tag: 'silences', blockableByBkb: true, reflectable: true }], // Undying
+  86: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Rubick
+  87: ['magic_burst', { tag: 'silences', blockableByBkb: true, reflectable: false }], // Disruptor
+  88: ['magic_burst', 'invisibility', 'mana_burn', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Nyx Assassin
+  89: ['evasion', 'illusions', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Naga Siren
+  90: ['magic_burst', 'healing'], // Keeper of the Light
+  91: ['magic_burst', 'healing'], // Io
+  92: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Visage
+  93: ['magic_burst', 'physical_burst', 'invisibility', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Slark
+  94: ['magic_burst', 'mana_burn', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Medusa
+  95: ['magic_burst', { tag: 'disables', blockableByBkb: false, reflectable: false }], // Troll Warlord
+  96: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Centaur Warrunner
+  97: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Magnus
   98: ['magic_burst'], // Timbersaw
   99: [], // Bristleback
-  100: ['disables', 'magic_burst'], // Tusk
-  101: ['magic_burst', 'silences'], // Skywrath Mage
-  102: ['healing', 'magic_burst'], // Abaddon
-  103: ['disables', 'magic_burst'], // Elder Titan
-  104: ['magic_burst', 'silences'], // Legion Commander
-  105: ['disables', 'magic_burst'], // Techies
-  106: ['disables', 'magic_burst', 'physical_burst'], // Ember Spirit
-  107: ['disables', 'magic_burst', 'silences'], // Earth Spirit
-  108: ['disables', 'magic_burst'], // Underlord
-  109: ['disables', 'illusions', 'magic_burst'], // Terrorblade
-  110: ['disables', 'healing', 'magic_burst'], // Phoenix
-  111: ['disables', 'healing', 'magic_burst'], // Oracle
-  112: ['disables', 'healing', 'magic_burst'], // Winter Wyvern
-  113: ['evasion', 'illusions', 'magic_burst'], // Arc Warden
-  114: ['disables', 'magic_burst', 'physical_burst'], // Monkey King
-  119: ['disables', 'magic_burst'], // Dark Willow
-  120: ['disables', 'magic_burst', 'physical_burst'], // Pangolier
-  121: ['disables', 'magic_burst', 'silences'], // Grimstroke
-  123: ['disables', 'illusions', 'invisibility', 'magic_burst', 'physical_burst'], // Hoodwink
+  100: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Tusk
+  101: ['magic_burst', { tag: 'silences', blockableByBkb: true, reflectable: true }], // Skywrath Mage
+  102: ['magic_burst', 'healing'], // Abaddon
+  103: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Elder Titan
+  104: ['magic_burst', { tag: 'silences', blockableByBkb: false, reflectable: true }], // Legion Commander
+  105: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Techies
+  106: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Ember Spirit
+  107: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }, { tag: 'silences', blockableByBkb: true, reflectable: true }], // Earth Spirit
+  108: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Underlord
+  109: ['magic_burst', 'illusions', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Terrorblade
+  110: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: false, reflectable: false }], // Phoenix
+  111: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Oracle
+  112: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: false, reflectable: true }], // Winter Wyvern
+  113: ['magic_burst', 'evasion', 'illusions'], // Arc Warden
+  114: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Monkey King
+  119: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Dark Willow
+  120: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Pangolier
+  121: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }, { tag: 'silences', blockableByBkb: true, reflectable: true }], // Grimstroke
+  123: ['magic_burst', 'physical_burst', 'illusions', 'invisibility', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Hoodwink
   126: ['magic_burst'], // Void Spirit
-  128: ['disables', 'magic_burst'], // Snapfire
-  129: ['disables', 'magic_burst', 'physical_burst'], // Mars
-  131: ['magic_burst', 'silences'], // Ring Master
-  135: ['disables', 'healing', 'magic_burst', 'physical_burst'], // Dawnbreaker
-  136: ['disables', 'magic_burst', 'physical_burst'], // Marci
-  137: ['disables', 'magic_burst', 'physical_burst'], // Primal Beast
+  128: ['magic_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Snapfire
+  129: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Mars
+  131: ['magic_burst', { tag: 'silences', blockableByBkb: true, reflectable: true }], // Ring Master
+  135: ['magic_burst', 'physical_burst', 'healing', { tag: 'disables', blockableByBkb: false, reflectable: false }], // Dawnbreaker
+  136: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Marci
+  137: ['magic_burst', 'physical_burst', { tag: 'disables', blockableByBkb: true, reflectable: true }], // Primal Beast
   138: ['magic_burst'], // Muerta
-  145: ['disables', 'invisibility', 'physical_burst', 'silences'], // Kez
+  145: ['physical_burst', 'invisibility', { tag: 'disables', blockableByBkb: false, reflectable: true }, { tag: 'silences', blockableByBkb: true, reflectable: true }], // Kez
   150: ['magic_burst'], // Bex
-  155: ['disables', 'healing', 'magic_burst'], // Largo
+  155: ['magic_burst', 'healing', { tag: 'disables', blockableByBkb: true, reflectable: false }], // Largo
 };
