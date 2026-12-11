@@ -92,12 +92,24 @@ describe('setupForMatch', () => {
   const setup = apply({ ...EMPTY_SETUP, matchId: 'A' }, { kind: 'set-my-position', position: 4 }, add(1));
 
   test('a new match ID clears the enemies and keeps your position', () => {
-    assert.deepEqual(setupForMatch(setup, 'B'), { matchId: 'B', myPosition: 4, enemies: [], dataSource: 'auto' });
+    assert.deepEqual(setupForMatch(setup, 'B'), { matchId: 'B', myPosition: 4, enemies: [], dataSource: 'auto', algorithm: 'build-order', buildCount: 3, counterCount: 10 });
   });
 
   test('a new match ID keeps your data source too', () => {
     const withSource = apply(setup, { kind: 'set-data-source', dataSource: 'stratz' });
     assert.equal(setupForMatch(withSource, 'B').dataSource, 'stratz');
+  });
+
+  test('a new match ID keeps your chosen algorithm too', () => {
+    const withAlgorithm = apply(setup, { kind: 'set-algorithm', algorithm: 'stats-and-counters' });
+    assert.equal(setupForMatch(withAlgorithm, 'B').algorithm, 'stats-and-counters');
+  });
+
+  test('a new match ID keeps your chosen shown counts too', () => {
+    const withCounts = apply(setup, { kind: 'set-build-count', count: 5 }, { kind: 'set-counter-count', count: 7 });
+    const next = setupForMatch(withCounts, 'B');
+    assert.equal(next.buildCount, 5);
+    assert.equal(next.counterCount, 7);
   });
 
   test('the same match ID leaves the setup unchanged', () => {
@@ -122,11 +134,27 @@ describe('parseSetupAction', () => {
     });
     assert.deepEqual(parseSetupAction({ kind: 'clear-enemies' }), { kind: 'clear-enemies' });
     assert.deepEqual(parseSetupAction({ kind: 'set-data-source', dataSource: 'stratz' }), { kind: 'set-data-source', dataSource: 'stratz' });
+    assert.deepEqual(parseSetupAction({ kind: 'set-algorithm', algorithm: 'stats-and-counters' }), { kind: 'set-algorithm', algorithm: 'stats-and-counters' });
+    assert.deepEqual(parseSetupAction({ kind: 'set-build-count', count: 5 }), { kind: 'set-build-count', count: 5 });
+    assert.deepEqual(parseSetupAction({ kind: 'set-counter-count', count: 7 }), { kind: 'set-counter-count', count: 7 });
   });
 
   test('rejects an unknown data source', () => {
     for (const dataSource of ['STRATZ', 'opendata', '', undefined, null]) {
       assert.equal(parseSetupAction({ kind: 'set-data-source', dataSource }), undefined, String(dataSource));
+    }
+  });
+
+  test('rejects an unknown algorithm', () => {
+    for (const algorithm of ['popular-now', '', undefined, null]) {
+      assert.equal(parseSetupAction({ kind: 'set-algorithm', algorithm }), undefined, String(algorithm));
+    }
+  });
+
+  test('rejects a shown count outside 1 to 10', () => {
+    for (const count of [0, -1, 11, 1.5, '3', undefined, null]) {
+      assert.equal(parseSetupAction({ kind: 'set-build-count', count }), undefined, String(count));
+      assert.equal(parseSetupAction({ kind: 'set-counter-count', count }), undefined, String(count));
     }
   });
 
@@ -169,6 +197,9 @@ describe('parseMatchSetup', () => {
       myPosition: null,
       enemies: [{ heroId: 1, position: 1 }, ...[2, 3, 4, 5].map((heroId) => ({ heroId, position: null }))],
       dataSource: 'auto',
+      algorithm: 'build-order',
+      buildCount: 3,
+      counterCount: 10,
     });
     assert.deepEqual(parseMatchSetup('garbage'), EMPTY_SETUP);
   });
@@ -176,5 +207,17 @@ describe('parseMatchSetup', () => {
   test('rejects an unknown saved data source and falls back to auto', () => {
     assert.equal(parseMatchSetup({ matchId: 'A', dataSource: 'bogus' }).dataSource, 'auto');
     assert.equal(parseMatchSetup({ matchId: 'A', dataSource: 'stratz' }).dataSource, 'stratz');
+  });
+
+  test('rejects an unknown saved algorithm and falls back to build order', () => {
+    assert.equal(parseMatchSetup({ matchId: 'A', algorithm: 'bogus' }).algorithm, 'build-order');
+    assert.equal(parseMatchSetup({ matchId: 'A', algorithm: 'stats-and-counters' }).algorithm, 'stats-and-counters');
+  });
+
+  test('rejects a saved shown count outside 1 to 10 and falls back to the default', () => {
+    assert.equal(parseMatchSetup({ matchId: 'A', buildCount: 0 }).buildCount, 3);
+    assert.equal(parseMatchSetup({ matchId: 'A', buildCount: 7 }).buildCount, 7);
+    assert.equal(parseMatchSetup({ matchId: 'A', counterCount: 99 }).counterCount, 10);
+    assert.equal(parseMatchSetup({ matchId: 'A', counterCount: 4 }).counterCount, 4);
   });
 });

@@ -16,6 +16,8 @@ export type CounterInput = {
   seen: string[];
   gold: number | undefined;
   enemies: EnemyPick[];
+  // How many suggestions to return; the phone lets you pick this per tab.
+  shown: number;
 };
 
 // counters names the enemy hero ids whose threats voted for this item, so the phone can say
@@ -23,8 +25,6 @@ export type CounterInput = {
 export type CounterStep = Step & { counters: number[] };
 export type CounterSuggestion = Suggestion & { counters: number[] };
 export type CounterSuggestions = { source: string; suggestions: CounterSuggestion[] };
-
-const SHOWN = 10;
 
 // Answers one question only: what to buy against this enemy draft. It does not know about the
 // build-order algorithm or show its items; the phone's "Next items" tab already covers that.
@@ -57,7 +57,7 @@ export function suggestCounters(input: CounterInput): CounterSuggestions | undef
   const steps: CounterStep[] = [...scores]
     .filter(([item, score]) => score > 0 && shareOf(counts, item) >= MIN_SHARE && !done.has(item))
     .toSorted((a, b) => b[1] - a[1])
-    .slice(0, SHOWN)
+    .slice(0, input.shown)
     .map(([item, score]) => ({
       item,
       share: score,

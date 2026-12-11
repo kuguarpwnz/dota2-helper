@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { BuildSuggestions } from '../algorithms/build-order.ts';
+import type { CounterSuggestions } from '../algorithms/stats-and-counters.ts';
 import type { Hero } from '../data/heroes.ts';
 import type { Item } from '../data/items.ts';
 import { parseStratzToken, type StratzStatus } from '../data/stratz.ts';
@@ -13,8 +14,15 @@ import { parseOnboardingAction, type Onboarding, type OnboardingAction } from '.
 import { readBody } from '../read-body.ts';
 import { PAGE_CSP } from './page.ts';
 
-// The build is undefined until your hero and its item stats are known.
-export type CurrentState = { match: MatchState; setup: MatchSetup; stratz: StratzStatus; build: BuildSuggestions | undefined; onboarding: Onboarding };
+// The build and counters are undefined until your hero and its item stats are known.
+export type CurrentState = {
+  match: MatchState;
+  setup: MatchSetup;
+  stratz: StratzStatus;
+  build: BuildSuggestions | undefined;
+  counters: CounterSuggestions | undefined;
+  onboarding: Onboarding;
+};
 export type PageState = CurrentState & { serverTime: number };
 export type UiServer = { port: number; publish(): void; close(): Promise<void> };
 
