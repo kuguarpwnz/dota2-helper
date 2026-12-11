@@ -63,7 +63,8 @@ const slice = (overrides: Partial<StatsSlice> = {}): StatsSlice => ({
     at('bfury', 30, 50),
     at('yasha', 18, 900),
     at('manta', 21, 880),
-    at('radiance', 20, 100),
+    at('radiance', 25, 100),
+    at('claymore', 26, 1),
   ],
   ...overrides,
 });
@@ -81,7 +82,7 @@ const input = (overrides: Partial<BuildInput> = {}): BuildInput => ({
 const names = (overrides: Partial<BuildInput>) => suggestBuild(input(overrides))?.suggestions.map((s) => s.item);
 
 describe('buildOrder', () => {
-  test('lists items bought in at least half as many games as the top item, by usual minute, without starting items or consumables', () => {
+  test('lists every item bought enough times to not be a fluke, by usual minute, without starting items or consumables', () => {
     assert.deepEqual(
       buildOrder(slice()).map(({ item, minute }) => [item, minute]),
       [
@@ -91,9 +92,20 @@ describe('buildOrder', () => {
         ['bfury', 14],
         ['yasha', 18],
         ['manta', 21],
+        ['radiance', 25],
       ],
     );
     assert.equal(buildOrder(slice())[3].share, 950 / 980);
+  });
+
+  test('drops an item bought too few times to be a real pattern', () => {
+    assert.ok(!buildOrder(slice()).some((step) => step.item === 'claymore'));
+  });
+
+  test('marks an item bought by close to everyone as confident, and a long shot as not', () => {
+    const steps = new Map(buildOrder(slice()).map((step) => [step.item, step.confident]));
+    assert.equal(steps.get('power_treads'), true);
+    assert.equal(steps.get('radiance'), false);
   });
 });
 
@@ -187,7 +199,11 @@ describe('suggestBuild', () => {
     assert.equal(suggestBuild(input({ slices: [slice({ counts: 'purchases' })] })), undefined);
   });
 
-  test('gives an empty list once you own the whole build', () => {
-    assert.deepEqual(names({ held: ['magic_wand', 'power_treads', 'bfury', 'manta'] }), []);
+  test('once you own the core build, it still suggests a long shot instead of going empty', () => {
+    assert.deepEqual(names({ held: ['magic_wand', 'power_treads', 'bfury', 'manta'] }), ['radiance']);
+  });
+
+  test('gives an empty list once you own every item with enough samples', () => {
+    assert.deepEqual(names({ held: ['magic_wand', 'power_treads', 'bfury', 'manta', 'radiance'] }), []);
   });
 });
