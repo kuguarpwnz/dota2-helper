@@ -76,6 +76,7 @@ const input = (overrides: Partial<BuildInput> = {}): BuildInput => ({
   held: [],
   seen: [],
   gold: undefined,
+  shown: 3,
   ...overrides,
 });
 

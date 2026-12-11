@@ -217,7 +217,14 @@ export function renderPage({ phone }: PageContent): string {
     </div>
   </section>
   <section id="build" class="app-section">
-    <h2>Next items</h2>
+    <h2>Suggestions</h2>
+    <div id="algorithm-tabs" class="positions" aria-label="Suggestion algorithm"></div>
+    <div id="shown-count-row" class="data-source-row">
+      <span class="muted">Show</span>
+      <button id="shown-count-minus" type="button" aria-label="Show fewer">&minus;</button>
+      <span id="shown-count-value"></span>
+      <button id="shown-count-plus" type="button" aria-label="Show more">&plus;</button>
+    </div>
     <p id="build-empty" class="muted" hidden></p>
     <div id="data-source-row" class="data-source-row">
       <span class="muted">Data source</span>
@@ -283,6 +290,8 @@ const CONNECTED_WITHIN_MS = 40000;
 const ERROR_MS = 4000;
 const MAX_ENEMIES = 5;
 const POSITIONS = [1, 2, 3, 4, 5];
+const MIN_SHOWN_COUNT = 1;
+const MAX_SHOWN_COUNT = 10;
 const MY_POSITION_LABELS = ['1 Carry', '2 Mid', '3 Offlane', '4 Soft support', '5 Hard support'];
 const ITEM_IMAGE_BASE = ${JSON.stringify(ITEM_IMAGE_BASE)};
 const badge = document.getElementById('badge');
@@ -320,6 +329,10 @@ const buildEmpty = document.getElementById('build-empty');
 const dataSourcePicker = document.getElementById('data-source');
 const buildList = document.getElementById('build-list');
 const buildSource = document.getElementById('build-source');
+const algorithmTabs = document.getElementById('algorithm-tabs');
+const shownCountMinus = document.getElementById('shown-count-minus');
+const shownCountValue = document.getElementById('shown-count-value');
+const shownCountPlus = document.getElementById('shown-count-plus');
 
 let latest;
 let heroes;
@@ -442,6 +455,19 @@ function element(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+const ALGORITHMS = ['build-order', 'stats-and-counters'];
+const ALGORITHM_LABELS = ['Next items', 'Counter items'];
+
+function algorithmButtons(selected) {
+  return ALGORITHMS.map((algorithm, i) => {
+    const button = element('button', '', ALGORITHM_LABELS[i]);
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(algorithm === selected));
+    button.onclick = () => sendAction({ kind: 'set-algorithm', algorithm });
+    return button;
+  });
 }
 
 const DATA_SOURCES = ['stratz', 'opendota'];
@@ -586,14 +612,23 @@ function goldLine(step) {
   return missing + '. You can buy ' + itemInfo(step.affordablePart).displayName + ' now';
 }
 
+// A build-order step's share is a purchase percentage; a counter step's (step.counters.length > 0)
+// is a summed, unbounded score, so it gets a "counters X" reason instead of a bogus percentage.
+function suggestionReason(step) {
+  if (step.counters?.length > 0) {
+    const names = step.counters.map((heroId) => heroesById.get(heroId)?.displayName ?? 'Hero ' + heroId);
+    return 'Counters ' + names.join(', ');
+  }
+  const when = step.minute === undefined ? '' : ', usually at minute ' + step.minute;
+  return 'In ' + Math.round(step.share * 100) + '% of games' + when;
+}
+
 function buildRow(step) {
   const row = element('li', 'build-item' + (step.confident ? '' : ' long-shot'));
   const icon = element('img');
   setIcon(icon, step.item);
-  const share = 'In ' + Math.round(step.share * 100) + '% of games';
-  const when = step.minute === undefined ? '' : ', usually at minute ' + step.minute;
   const gold = element('span', 'gold' + (step.buyNow === true ? ' ready' : ''), goldLine(step));
-  row.append(icon, element('span', 'name', itemInfo(step.item).displayName), element('span', 'muted', share + when), gold);
+  row.append(icon, element('span', 'name', itemInfo(step.item).displayName), element('span', 'muted', suggestionReason(step)), gold);
   return row;
 }
 
@@ -603,6 +638,21 @@ const isStratzSource = (source) => source.startsWith('STRATZ');
 // Credit only that one provider: showing both would claim the build mixed them, and it never does.
 function creditSource(source) {
   return isStratzSource(source) ? ['https://stratz.com', 'STRATZ'] : ['https://www.opendota.com', 'OpenDota'];
+}
+
+let renderedAlgorithm;
+
+function renderAlgorithmTabs(selected) {
+  if (selected === renderedAlgorithm) return;
+  renderedAlgorithm = selected;
+  algorithmTabs.replaceChildren(...algorithmButtons(selected));
+}
+
+function renderShownCount(setup) {
+  const count = shownCountOf(setup);
+  shownCountValue.textContent = String(count);
+  shownCountMinus.disabled = count <= MIN_SHOWN_COUNT;
+  shownCountPlus.disabled = count >= MAX_SHOWN_COUNT;
 }
 
 let renderedDataSourceKey;
@@ -620,7 +670,7 @@ function renderDataSourcePicker(dataSource, stratzSaved, build) {
 
 function buildSourceLine(source) {
   const [href, text] = creditSource(source);
-  return ['Build from ', link(href, text), source.slice(text.length), '.'];
+  return ['Suggestions from ', link(href, text), source.slice(text.length), '.'];
 }
 
 function renderBuild(build, snapshot) {
@@ -629,7 +679,7 @@ function renderBuild(build, snapshot) {
     : !build
       ? 'Loading item stats for your hero.'
       : build.suggestions.length === 0
-        ? 'You own every item of the usual build.'
+        ? 'You already own every suggested item.'
         : undefined;
   buildEmpty.hidden = empty === undefined;
   buildEmpty.textContent = empty ?? '';
@@ -754,6 +804,21 @@ addEnemyDialog.addEventListener('click', (event) => {
 });
 
 clearEnemies.onclick = () => sendAction({ kind: 'clear-enemies' });
+
+// Each tab remembers its own count, independent of the other.
+const shownCountKind = (algorithm) => (algorithm === 'stats-and-counters' ? 'set-counter-count' : 'set-build-count');
+const shownCountOf = (setup) => (setup.algorithm === 'stats-and-counters' ? setup.counterCount : setup.buildCount);
+
+shownCountMinus.onclick = () => {
+  if (!latest) return;
+  const count = shownCountOf(latest.setup);
+  if (count > MIN_SHOWN_COUNT) sendAction({ kind: shownCountKind(latest.setup.algorithm), count: count - 1 });
+};
+shownCountPlus.onclick = () => {
+  if (!latest) return;
+  const count = shownCountOf(latest.setup);
+  if (count < MAX_SHOWN_COUNT) sendAction({ kind: shownCountKind(latest.setup.algorithm), count: count + 1 });
+};
 search.oninput = filterHeroes;
 search.onkeydown = (event) => {
   if (event.key !== 'Enter') return;
@@ -834,7 +899,9 @@ function render(state) {
   }));
   renderItems(s.items, s.hero);
   renderDataSourcePicker(state.setup.dataSource, state.stratz.saved, state.build);
-  renderBuild(state.build, match.snapshot);
+  renderAlgorithmTabs(state.setup.algorithm);
+  renderShownCount(state.setup);
+  renderBuild(state.setup.algorithm === 'stats-and-counters' ? state.counters : state.build, match.snapshot);
   renderSetup(state);
   renderStratz(stratzView, state.stratz);
   renderOnboarding(state.onboarding, state.stratz);

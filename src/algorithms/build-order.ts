@@ -15,13 +15,14 @@ export type BuildInput = {
   // Every item seen in your slots this match, so an item you sold later is not suggested again.
   seen: string[];
   gold: number | undefined;
+  // How many suggestions to return; the phone lets you pick this per tab.
+  shown: number;
 };
 
 export type BuildSuggestions = { source: string; suggestions: Suggestion[] };
 
 // A step at or above this share of the top item's count is shown as a confident pick, not a long shot.
 export const CONFIDENT_SHARE = 0.4;
-export const SHOWN = 3;
 
 function weightedMedian(points: { minute: number; count: number }[]): number | undefined {
   const total = points.reduce((sum, point) => sum + point.count, 0);
@@ -49,7 +50,7 @@ export function suggestBuild(input: BuildInput): BuildSuggestions | undefined {
   if (slice === undefined) return undefined;
   const byName = new Map(input.items.map((item) => [item.name, item]));
   const done = within([...input.held, ...input.seen], byName);
-  const next = buildOrder(slice).filter((step) => !done.has(step.item)).slice(0, SHOWN);
+  const next = buildOrder(slice).filter((step) => !done.has(step.item)).slice(0, input.shown);
   // The list is a plan: each item spends the parts and gold the items above it would use.
   const suggestions = annotateGold(next, input.items, input.held, input.gold);
   return { source: slice.label, suggestions };

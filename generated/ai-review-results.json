@@ -1,0 +1,490 @@
+[
+  {"heroId": 1, "displayName": "Anti-Mage", "tags": [
+    {"tag": "mana_burn", "ability": "antimage_mana_break", "quote": "Burns an opponent's mana on each attack"},
+    {"tag": "disables", "ability": "antimage_mana_void", "quote": "The main target is also mini-stunned."}
+  ]},
+  {"heroId": 2, "displayName": "Axe", "tags": [
+    {"tag": "disables", "ability": "axe_berserkers_call", "quote": "Axe taunts nearby enemy units, forcing them to attack him"}
+  ]},
+  {"heroId": 3, "displayName": "Bane", "tags": [
+    {"tag": "healing", "ability": "bane_brain_sap", "quote": "healing Bane and dealing damage"},
+    {"tag": "disables", "ability": "bane_nightmare", "quote": "Puts the target enemy or friendly Hero to sleep."},
+    {"tag": "disables", "ability": "bane_fiends_grip", "quote": "Grips an enemy unit, disabling it"},
+    {"tag": "mana_burn", "ability": "bane_fiends_grip", "quote": "while stealing mana every 0.5 seconds based on the unit's maximum mana."}
+  ]},
+  {"heroId": 4, "displayName": "Bloodseeker", "tags": [
+    {"tag": "silences", "ability": "bloodseeker_blood_bath", "quote": "become silenced."},
+    {"tag": "healing", "ability": "bloodseeker_sanguivore", "quote": "Bloodseeker restores some life when he kills a unit"}
+  ]},
+  {"heroId": 5, "displayName": "Crystal Maiden", "tags": [
+    {"tag": "disables", "ability": "crystal_maiden_frostbite", "quote": "Encases an enemy unit in ice, prohibiting movement and attack"}
+  ]},
+  {"heroId": 6, "displayName": "Drow Ranger", "tags": [
+    {"tag": "silences", "ability": "drow_ranger_wave_of_silence", "quote": "Releases a wave that silences and knocks back"}
+  ]},
+  {"heroId": 7, "displayName": "Earthshaker", "tags": [
+    {"tag": "disables", "ability": "earthshaker_fissure", "quote": "while stunning and damaging enemy units along its line."},
+    {"tag": "disables", "ability": "earthshaker_aftershock", "quote": "adding additional damage and stuns to nearby enemy units"}
+  ]},
+  {"heroId": 8, "displayName": "Juggernaut", "tags": [
+    {"tag": "healing", "ability": "juggernaut_healing_ward", "quote": "Summons a Healing Ward which heals all nearby allied units"}
+  ]},
+  {"heroId": 9, "displayName": "Mirana", "tags": [
+    {"tag": "disables", "ability": "mirana_arrow", "quote": "which stuns and damages the first enemy unit it strikes."},
+    {"tag": "invisibility", "ability": "mirana_invis", "quote": "Turns Mirana and all allied heroes invisible"}
+  ]},
+  {"heroId": 10, "displayName": "Morphling", "tags": [
+    {"tag": "disables", "ability": "morphling_adaptive_strike_agi", "quote": "stunning them, knocking them back"}
+  ]},
+  {"heroId": 11, "displayName": "Shadow Fiend", "tags": [
+    {"tag": "disables", "ability": "nevermore_requiem", "quote": "Any unit damaged by Requiem of Souls will be feared"}
+  ]},
+  {"heroId": 12, "displayName": "Phantom Lancer", "tags": [
+    {"tag": "illusions", "ability": "phantom_lancer_spirit_lance", "quote": "summoning an illusory phantom to attack the unit"},
+    {"tag": "illusions", "ability": "phantom_lancer_doppelwalk", "quote": "along with two additional doppelgangers"},
+    {"tag": "evasion", "ability": "phantom_lancer_phantom_edge", "quote": "gaining increased movement speed and evasion"},
+    {"tag": "illusions", "ability": "phantom_lancer_juxtapose", "quote": "creating an illusion of himself"}
+  ]},
+  {"heroId": 13, "displayName": "Puck", "tags": [
+    {"tag": "silences", "ability": "puck_waning_rift", "quote": "deals damage and silences enemy units nearby"},
+    {"tag": "disables", "ability": "puck_dream_coil", "quote": "damaging and leashing them"}
+  ]},
+  {"heroId": 14, "displayName": "Pudge", "tags": [
+    {"tag": "disables", "ability": "pudge_dismember", "quote": "disabling it and dealing damage over time"},
+    {"tag": "healing", "ability": "pudge_dismember", "quote": "heals him for the total amount"}
+  ]},
+  {"heroId": 15, "displayName": "Razor", "tags": []},
+  {"heroId": 16, "displayName": "Sand King", "tags": [
+    {"tag": "disables", "ability": "sandking_burrowstrike", "quote": "damaging and stunning enemy units above him"},
+    {"tag": "invisibility", "ability": "sandking_sand_storm", "quote": "grants Sand King Invisibility while he is in it"}
+  ]},
+  {"heroId": 17, "displayName": "Storm Spirit", "tags": []},
+  {"heroId": 18, "displayName": "Sven", "tags": [
+    {"tag": "disables", "ability": "sven_storm_bolt", "quote": "deals damage and stuns enemy units"}
+  ]},
+  {"heroId": 19, "displayName": "Tiny", "tags": [
+    {"tag": "disables", "ability": "tiny_avalanche", "quote": "damage and stun to enemy units"}
+  ]},
+  {"heroId": 20, "displayName": "Vengeful Spirit", "tags": [
+    {"tag": "disables", "ability": "vengefulspirit_magic_missile", "quote": "stunning and dealing damage"}
+  ]},
+  {"heroId": 32, "displayName": "Riki", "tags": [
+    {"tag": "silences", "ability": "riki_smoke_screen", "quote": "silencing enemies and causing them to miss attacks"},
+    {"tag": "invisibility", "ability": "riki_backstab", "quote": "becoming invisible until he attacks"}
+  ]},
+  {"heroId": 33, "displayName": "Enigma", "tags": [
+    {"tag": "disables", "ability": "enigma_malefice", "quote": "become repeatedly stunned for multiple instances"},
+    {"tag": "healing", "ability": "enigma_demonic_conversion", "quote": "the eidolons have their health restored"},
+    {"tag": "disables", "ability": "enigma_black_hole", "quote": "Enemies affected by Black Hole cannot move, attack, or cast spells."},
+    {"tag": "silences", "ability": "enigma_black_hole", "quote": "Enemies affected by Black Hole cannot move, attack, or cast spells."}
+  ]},
+  {"heroId": 34, "displayName": "Tinker", "tags": []},
+  {"heroId": 35, "displayName": "Sniper", "tags": [
+    {"tag": "disables", "ability": "sniper_concussive_grenade", "quote": "Enemies affected are disarmed"},
+    {"tag": "disables", "ability": "sniper_assassinate", "quote": "mini-stuns the target"}
+  ]},
+  {"heroId": 36, "displayName": "Necrophos", "tags": [
+    {"tag": "healing", "ability": "necrolyte_death_pulse", "quote": "healing allied units"},
+    {"tag": "disables", "ability": "necrolyte_reapers_scythe", "quote": "Stuns the target enemy hero"}
+  ]},
+  {"heroId": 37, "displayName": "Warlock", "tags": [
+    {"tag": "healing", "ability": "warlock_shadow_word", "quote": "heal nearby ally units"},
+    {"tag": "disables", "ability": "warlock_rain_of_chaos", "quote": "stunning enemies for 0.8 seconds"}
+  ]},
+  {"heroId": 38, "displayName": "Beastmaster", "tags": [
+    {"tag": "disables", "ability": "beastmaster_summon_raptor", "quote": "damaging and rooting them"},
+    {"tag": "disables", "ability": "beastmaster_primal_roar", "quote": "a deafening roar that stuns"}
+  ]},
+  {"heroId": 39, "displayName": "Queen of Pain", "tags": []},
+  {"heroId": 40, "displayName": "Venomancer", "tags": []},
+  {"heroId": 41, "displayName": "Faceless Void", "tags": [
+    {"tag": "disables", "ability": "faceless_void_time_lock", "quote": "lock an enemy unit in time"},
+    {"tag": "disables", "ability": "faceless_void_chronosphere", "quote": "trapping all units caught in its sphere of influence"}
+  ]},
+  {"heroId": 62, "displayName": "Bounty Hunter", "tags": [
+    {"tag": "invisibility", "ability": "bounty_hunter_wind_walk", "quote": "Bounty Hunter becomes invisible"},
+    {"tag": "disables", "ability": "bounty_hunter_wind_walk", "quote": "that attack will stun the target for a short duration"},
+    {"tag": "invisibility", "ability": "bounty_hunter_wind_walk_ally", "quote": "Does not break Bounty Hunter's invisibility when cast."}
+  ]},
+  {"heroId": 63, "displayName": "Weaver", "tags": [
+    {"tag": "invisibility", "ability": "weaver_shukuchi", "quote": "Weaver shifts out of visibility"},
+    {"tag": "healing", "ability": "weaver_time_lapse_ally", "quote": "restoring the HP and mana it had at that time"},
+    {"tag": "healing", "ability": "weaver_time_lapse", "quote": "regaining the HP and mana from that time"}
+  ]},
+  {"heroId": 64, "displayName": "Jakiro", "tags": [
+    {"tag": "disables", "ability": "jakiro_ice_path", "quote": "stuns and damages enemies that touch it"}
+  ]},
+  {"heroId": 65, "displayName": "Batrider", "tags": [
+    {"tag": "disables", "ability": "batrider_flaming_lasso", "quote": "Dragged units cannot move, attack, or use abilities"}
+  ]},
+  {"heroId": 66, "displayName": "Chen", "tags": [
+    {"tag": "healing", "ability": "chen_divine_favor", "quote": "grants increased health regeneration"},
+    {"tag": "healing", "ability": "chen_hand_of_god", "quote": "Heals all allied heroes on the map"}
+  ]},
+  {"heroId": 67, "displayName": "Spectre", "tags": [
+    {"tag": "illusions", "ability": "spectre_shadow_step", "quote": "Sends an uncontrollable illusion at a target"},
+    {"tag": "illusions", "ability": "spectre_haunt", "quote": "Creates a spectral nemesis to haunt all enemy Heroes"}
+  ]},
+  {"heroId": 68, "displayName": "Ancient Apparition", "tags": [
+    {"tag": "disables", "ability": "ancient_apparition_cold_feet", "quote": "it will be stunned and frozen in place after 4 seconds"}
+  ]},
+  {"heroId": 69, "displayName": "Doom", "tags": [
+    {"tag": "disables", "ability": "doom_bringer_infernal_blade", "quote": "Stuns for 0.66 seconds"},
+    {"tag": "silences", "ability": "doom_bringer_doom", "quote": "prevents them from casting spells"}
+  ]},
+  {"heroId": 70, "displayName": "Ursa", "tags": []},
+  {"heroId": 71, "displayName": "Spirit Breaker", "tags": [
+    {"tag": "disables", "ability": "spirit_breaker_greater_bash", "quote": "Gives a chance to stun and knockback an enemy unit on an attack"}
+  ]},
+  {"heroId": 92, "displayName": "Visage", "tags": [
+    {"tag": "disables", "ability": "visage_stone_form_self_cast", "quote": "stunning and damaging all targets in the area"},
+    {"tag": "healing", "ability": "visage_stone_form_self_cast", "quote": "will regain its health very rapidly"},
+    {"tag": "disables", "ability": "visage_summon_familiars_stone_form", "quote": "stunning and damaging all targets in the area"},
+    {"tag": "healing", "ability": "visage_summon_familiars_stone_form", "quote": "will regain its health very rapidly"}
+  ]},
+  {"heroId": 93, "displayName": "Slark", "tags": [
+    {"tag": "disables", "ability": "slark_pounce", "quote": "leashing and applying Essence Shift stacks to the first hero he connects"},
+    {"tag": "invisibility", "ability": "slark_depth_shroud", "quote": "All allies inside the radius are hidden"},
+    {"tag": "invisibility", "ability": "slark_shadow_dance", "quote": "hides himself in a cloud of shadows, becoming immune to detection"}
+  ]},
+  {"heroId": 94, "displayName": "Medusa", "tags": [
+    {"tag": "mana_burn", "ability": "medusa_mystic_snake", "quote": "The snake returns a percentage of the targets' total mana"},
+    {"tag": "disables", "ability": "medusa_gorgon_grasp", "quote": "are rooted, cannot turn"},
+    {"tag": "disables", "ability": "medusa_cold_blooded", "quote": "turns them into stone for 1s"},
+    {"tag": "disables", "ability": "medusa_stone_gaze", "quote": "Petrified units are stunned"}
+  ]},
+  {"heroId": 95, "displayName": "Troll Warlord", "tags": [
+    {"tag": "disables", "ability": "troll_warlord_berserkers_rage", "quote": "preventing the target from moving or using mobility spells"}
+  ]},
+  {"heroId": 96, "displayName": "Centaur Warrunner", "tags": [
+    {"tag": "disables", "ability": "centaur_hoof_stomp", "quote": "stunning and damaging nearby enemy units"}
+  ]},
+  {"heroId": 97, "displayName": "Magnus", "tags": [
+    {"tag": "disables", "ability": "magnataur_horn_toss", "quote": "are stunned while in the air"}
+  ]},
+  {"heroId": 98, "displayName": "Timbersaw", "tags": []},
+  {"heroId": 99, "displayName": "Bristleback", "tags": []},
+  {"heroId": 100, "displayName": "Tusk", "tags": [
+    {"tag": "disables", "ability": "tusk_snowball", "quote": "will be stunned and take damage"},
+    {"tag": "disables", "ability": "tusk_walrus_kick", "quote": "stunning, damaging, and slowing them"}
+  ]},
+  {"heroId": 101, "displayName": "Skywrath Mage", "tags": [
+    {"tag": "silences", "ability": "skywrath_mage_ancient_seal", "quote": "silencing it and causing it to take additional damage from spells"}
+  ]},
+  {"heroId": 21, "displayName": "Windranger", "tags": [
+    {"tag": "disables", "ability": "windrunner_shackleshot", "quote": "If no unit or tree is present, the stun duration is reduced to 0.6."},
+    {"tag": "evasion", "ability": "windrunner_windrun", "quote": "adds evasion from all physical attacks"}
+  ]},
+  {"heroId": 22, "displayName": "Zeus", "tags": [
+    {"tag": "disables", "ability": "zuus_lightning_bolt", "quote": "causing damage and a mini-stun"}
+  ]},
+  {"heroId": 23, "displayName": "Kunkka", "tags": [
+    {"tag": "disables", "ability": "kunkka_torrent", "quote": "stunning, dealing damage and slowing movement speed"},
+    {"tag": "disables", "ability": "kunkka_tidal_wave", "quote": "Enemies cannot attack while being dragged."},
+    {"tag": "disables", "ability": "kunkka_ghostship", "quote": "damaging and stunning all enemies caught near the wreckage"}
+  ]},
+  {"heroId": 25, "displayName": "Lina", "tags": [
+    {"tag": "disables", "ability": "lina_light_strike_array", "quote": "Summons a column of flames that damages and stuns enemies."}
+  ]},
+  {"heroId": 26, "displayName": "Lion", "tags": [
+    {"tag": "disables", "ability": "lion_impale", "quote": "Enemy units are hurled into the air, then are stunned and take damage when they fall."},
+    {"tag": "disables", "ability": "lion_voodoo", "quote": "Transforms an enemy unit into a harmless beast, with all special abilities disabled."},
+    {"tag": "mana_burn", "ability": "lion_mana_drain", "quote": "Channels magical energy, taking mana and slowing enemies over time."}
+  ]},
+  {"heroId": 27, "displayName": "Shadow Shaman", "tags": [
+    {"tag": "disables", "ability": "shadow_shaman_voodoo", "quote": "Transforms an enemy unit into a harmless creature, disabling their attacks and abilities."},
+    {"tag": "disables", "ability": "shadow_shaman_shackles", "quote": "Magically binds an enemy unit so that it cannot move or attack"}
+  ]},
+  {"heroId": 28, "displayName": "Slardar", "tags": [
+    {"tag": "disables", "ability": "slardar_slithereen_crush", "quote": "stunning and damaging nearby enemy units"}
+  ]},
+  {"heroId": 29, "displayName": "Tidehunter", "tags": [
+    {"tag": "disables", "ability": "tidehunter_dead_in_the_water", "quote": "The hero is leashed while attached to the anchor."},
+    {"tag": "disables", "ability": "tidehunter_ravage", "quote": "damaging and stunning all nearby enemy units"}
+  ]},
+  {"heroId": 30, "displayName": "Witch Doctor", "tags": [
+    {"tag": "disables", "ability": "witch_doctor_paralyzing_cask", "quote": "stunning and damaging those it hits"},
+    {"tag": "healing", "ability": "witch_doctor_voodoo_restoration", "quote": "focuses his magic to heal nearby allied units"},
+    {"tag": "invisibility", "ability": "witch_doctor_voodoo_switcheroo", "quote": "He is hidden during this time."}
+  ]},
+  {"heroId": 31, "displayName": "Lich", "tags": [
+    {"tag": "mana_burn", "ability": "lich_sinister_gaze", "quote": "drains a percentage of its current mana"},
+    {"tag": "healing", "ability": "lich_frost_shield", "quote": "Each Frost Shield tick will heal the spire by 1 pip."}
+  ]},
+  {"heroId": 42, "displayName": "Wraith King", "tags": [
+    {"tag": "disables", "ability": "skeleton_king_hellfire_blast", "quote": "dealing damage and stunning"}
+  ]},
+  {"heroId": 43, "displayName": "Death Prophet", "tags": [
+    {"tag": "silences", "ability": "death_prophet_silence", "quote": "prevents enemy units in a target area from casting spells"},
+    {"tag": "healing", "ability": "death_prophet_spirit_siphon", "quote": "healing herself"},
+    {"tag": "healing", "ability": "death_prophet_exorcism", "quote": "Death Prophet is healed in proportion to the damage dealt"}
+  ]},
+  {"heroId": 44, "displayName": "Phantom Assassin", "tags": [
+    {"tag": "invisibility", "ability": "phantom_assassin_blur", "quote": "causing her to be impossible to see until she comes near enemy heroes or towers"},
+    {"tag": "evasion", "ability": "phantom_assassin_immaterial", "quote": "increasing her ability to evade enemy attacks"}
+  ]},
+  {"heroId": 45, "displayName": "Pugna", "tags": [
+    {"tag": "disables", "ability": "pugna_decrepify", "quote": "renders it unable to attack or be attacked"},
+    {"tag": "healing", "ability": "pugna_life_drain", "quote": "healing himself for the damage dealt"}
+  ]},
+  {"heroId": 46, "displayName": "Templar Assassin", "tags": [
+    {"tag": "invisibility", "ability": "templar_assassin_meld", "quote": "conceals herself, becoming invisible as long as she remains still"},
+    {"tag": "healing", "ability": "templar_assassin_inner_peace", "quote": "gaining health and mana regeneration"}
+  ]},
+  {"heroId": 47, "displayName": "Viper", "tags": []},
+  {"heroId": 48, "displayName": "Luna", "tags": [
+    {"tag": "disables", "ability": "luna_lucent_beam", "quote": "damaging and briefly stunning them"}
+  ]},
+  {"heroId": 49, "displayName": "Dragon Knight", "tags": [
+    {"tag": "disables", "ability": "dragon_knight_dragon_tail", "quote": "stunning and damaging it and units close to it"},
+    {"tag": "healing", "ability": "dragon_knight_dragon_blood", "quote": "improves Dragon Knight's health regeneration and armor"}
+  ]},
+  {"heroId": 50, "displayName": "Dazzle", "tags": [
+    {"tag": "healing", "ability": "dazzle_shadow_wave", "quote": "healing them while damaging any enemy units standing nearby"},
+    {"tag": "disables", "ability": "dazzle_nothl_projection", "quote": "Poison Touch hexes enemies"},
+    {"tag": "healing", "ability": "dazzle_nothl_projection", "quote": "Shallow Grave heals upon expiration"}
+  ]},
+  {"heroId": 51, "displayName": "Clockwerk", "tags": [
+    {"tag": "disables", "ability": "rattletrap_battery_assault", "quote": "dealing minor magical damage and ministun"},
+    {"tag": "disables", "ability": "rattletrap_hookshot", "quote": "stunning and dealing damage to everyone in a 175 radius"}
+  ]},
+  {"heroId": 52, "displayName": "Leshrac", "tags": [
+    {"tag": "disables", "ability": "leshrac_split_earth", "quote": "Deals damage and stuns for a short duration."}
+  ]},
+  {"heroId": 53, "displayName": "Nature's Prophet", "tags": [
+    {"tag": "disables", "ability": "furion_sprout", "quote": "damaging and trapping it in place"}
+  ]},
+  {"heroId": 54, "displayName": "Lifestealer", "tags": [
+    {"tag": "healing", "ability": "life_stealer_open_wounds", "quote": "allowing all allies to regain health for a percentage of the damage they deal to that unit"},
+    {"tag": "healing", "ability": "life_stealer_feast", "quote": "provide heal for a percentage of his target's max health"},
+    {"tag": "invisibility", "ability": "life_stealer_infest", "quote": "becoming undetectable"},
+    {"tag": "healing", "ability": "life_stealer_infest", "quote": "healing for a portion of his max hitpoints every second while inside"}
+  ]},
+  {"heroId": 55, "displayName": "Dark Seer", "tags": [
+    {"tag": "disables", "ability": "dark_seer_normal_punch", "quote": "damaging and stunning them based on how far Dark Seer has moved in the past 3 seconds"},
+    {"tag": "healing", "ability": "dark_seer_aggrandize", "quote": "restores a percentage of his max health and mana"},
+    {"tag": "illusions", "ability": "dark_seer_wall_of_replica", "quote": "creates replicas of any enemy hero who crosses it"}
+  ]},
+  {"heroId": 56, "displayName": "Clinkz", "tags": [
+    {"tag": "healing", "ability": "clinkz_death_pact", "quote": "healing and gaining max health"},
+    {"tag": "invisibility", "ability": "clinkz_wind_walk", "quote": "moves invisibly through units until the moment he attacks or uses items"}
+  ]},
+  {"heroId": 57, "displayName": "Omniknight", "tags": [
+    {"tag": "healing", "ability": "omniknight_purification", "quote": "Instantly heals a friendly unit"},
+    {"tag": "healing", "ability": "omniknight_martyr", "quote": "bonus HP Regen"},
+    {"tag": "healing", "ability": "omniknight_hammer_of_purity", "quote": "Omniknight heals for 40% of the damage dealt over 4s."}
+  ]},
+  {"heroId": 58, "displayName": "Enchantress", "tags": [
+    {"tag": "healing", "ability": "enchantress_natures_attendants", "quote": "A cloud of wisps heals Enchantress and any friendly units nearby."},
+    {"tag": "disables", "ability": "enchantress_little_friends", "quote": "Enchantress roots an enemy unit."}
+  ]},
+  {"heroId": 59, "displayName": "Huskar", "tags": [
+    {"tag": "silences", "ability": "huskar_inner_fire", "quote": "dealing damage and silencing them"},
+    {"tag": "healing", "ability": "huskar_berserkers_blood", "quote": "increasing attack speed, magic resistance and health regen based on missing health"}
+  ]},
+  {"heroId": 60, "displayName": "Night Stalker", "tags": [
+    {"tag": "disables", "ability": "night_stalker_void", "quote": "At night, Void also mini-stuns, interrupting channeling abilities"},
+    {"tag": "silences", "ability": "night_stalker_crippling_fear", "quote": "causing them to become silenced"}
+  ]},
+  {"heroId": 61, "displayName": "Broodmother", "tags": [
+    {"tag": "healing", "ability": "broodmother_spiders_milk", "quote": "heals them for a percentage of the victim's health every 0.5 seconds"}
+  ]},
+  {"heroId": 72, "displayName": "Gyrocopter", "tags": [
+    {"tag": "disables", "ability": "gyrocopter_homing_missile", "quote": "stunning when it impacts the target"}
+  ]},
+  {"heroId": 73, "displayName": "Alchemist", "tags": [
+    {"tag": "disables", "ability": "alchemist_unstable_concoction", "quote": "to stun and deal damage in an area around the explosion"}
+  ]},
+  {"heroId": 74, "displayName": "Invoker", "tags": [
+    {"tag": "disables", "ability": "invoker_cold_snap", "quote": "be briefly frozen"},
+    {"tag": "invisibility", "ability": "invoker_ghost_walk", "quote": "rendering his body invisible"},
+    {"tag": "disables", "ability": "invoker_tornado", "quote": "suspending them helplessly in the air"},
+    {"tag": "mana_burn", "ability": "invoker_emp", "quote": "draining mana based on the level of Wex"},
+    {"tag": "disables", "ability": "invoker_deafening_blast", "quote": "disarm their attacks for a duration based on the level of Wex"}
+  ]},
+  {"heroId": 75, "displayName": "Silencer", "tags": [
+    {"tag": "silences", "ability": "silencer_last_word", "quote": "damaged and silenced if they cast a spell"},
+    {"tag": "silences", "ability": "silencer_global_silence", "quote": "preventing enemy heroes and units on the map from casting spells"}
+  ]},
+  {"heroId": 76, "displayName": "Outworld Devourer", "tags": [
+    {"tag": "mana_burn", "ability": "obsidian_destroyer_astral_imprisonment", "quote": "Steals a percentage of the target's max mana"},
+    {"tag": "disables", "ability": "obsidian_destroyer_astral_imprisonment", "quote": "The hidden unit is invulnerable and disabled."}
+  ]},
+  {"heroId": 77, "displayName": "Lycan", "tags": [
+    {"tag": "invisibility", "ability": "lycan_summon_wolves", "quote": "wolves gain Permanent Invisibility"},
+    {"tag": "healing", "ability": "lycan_pack_hunter", "quote": "heals the attacker for 3% of its attack damage per stack"}
+  ]},
+  {"heroId": 78, "displayName": "Brewmaster", "tags": [
+    {"tag": "evasion", "ability": "brewmaster_drunken_brawler", "quote": "Storm Brawler gains bonus Evasion and Movement Speed."}
+  ]},
+  {"heroId": 79, "displayName": "Shadow Demon", "tags": [
+    {"tag": "disables", "ability": "shadow_demon_disruption", "quote": "Banishes the targeted unit from the battlefield for a short duration"},
+    {"tag": "illusions", "ability": "shadow_demon_disruption", "quote": "two illusions of the banished unit with bonus base damage are created"},
+    {"tag": "healing", "ability": "shadow_demon_demonic_cleanse", "quote": "At the end of the duration, the unit is healed."}
+  ]},
+  {"heroId": 80, "displayName": "Lone Druid", "tags": [
+    {"tag": "disables", "ability": "lone_druid_entangle", "quote": "Entangled enemies are rooted and take damage over time."}
+  ]},
+  {"heroId": 81, "displayName": "Chaos Knight", "tags": [
+    {"tag": "disables", "ability": "chaos_knight_chaos_bolt", "quote": "It stuns for a random duration and deals random damage."},
+    {"tag": "illusions", "ability": "chaos_knight_phantasm", "quote": "The phantasms are illusions that deal 60% damage"}
+  ]},
+  {"heroId": 82, "displayName": "Meepo", "tags": [
+    {"tag": "disables", "ability": "meepo_earthbind", "quote": "rooting down all enemy units in an area around it"},
+    {"tag": "healing", "ability": "meepo_ransack", "quote": "heals all other Meepos for that amount"},
+    {"tag": "healing", "ability": "meepo_petrify", "quote": "Restores 50% of his max health over that duration."},
+    {"tag": "healing", "ability": "meepo_geomancy", "quote": "he receives 1 HP regen"},
+    {"tag": "illusions", "ability": "meepo_divided_we_stand", "quote": "Meepo summons another Meepo"}
+  ]},
+  {"heroId": 83, "displayName": "Treant Protector", "tags": [
+    {"tag": "disables", "ability": "treant_leech_seed", "quote": "is rooted and disarmed for a short duration"},
+    {"tag": "healing", "ability": "treant_leech_seed", "quote": "emits 2 healing pulses to up to 5 nearby allies of Treant Protector"},
+    {"tag": "healing", "ability": "treant_living_armor", "quote": "heals the target"},
+    {"tag": "invisibility", "ability": "treant_natures_guise", "quote": "grant Treant invisibility until he attacks"},
+    {"tag": "disables", "ability": "treant_overgrowth", "quote": "prevent them from moving, blinking, going invisible, or attacking"}
+  ]},
+  {"heroId": 84, "displayName": "Ogre Magi", "tags": [
+    {"tag": "disables", "ability": "ogre_magi_fireblast", "quote": "stunning the target"},
+    {"tag": "disables", "ability": "ogre_magi_unrefined_fireblast", "quote": "stunning the target"}
+  ]},
+  {"heroId": 85, "displayName": "Undying", "tags": [
+    {"tag": "healing", "ability": "undying_soul_rip", "quote": "uses it to heal an ally"},
+    {"tag": "healing", "ability": "undying_bite", "quote": "healing himself for the amount dealt"},
+    {"tag": "silences", "ability": "undying_bite", "quote": "becoming melee, silenced, 25% slowed"}
+  ]},
+  {"heroId": 86, "displayName": "Rubick", "tags": [
+    {"tag": "disables", "ability": "rubick_telekinesis", "quote": "stuns nearby enemies"}
+  ]},
+  {"heroId": 87, "displayName": "Disruptor", "tags": [
+    {"tag": "silences", "ability": "disruptor_static_storm", "quote": "silences all enemy units in the area for the duration"}
+  ]},
+  {"heroId": 88, "displayName": "Nyx Assassin", "tags": [
+    {"tag": "disables", "ability": "nyx_assassin_impale", "quote": "then are hurled into the air and stunned"},
+    {"tag": "mana_burn", "ability": "nyx_assassin_jolt", "quote": "burns part of it away"},
+    {"tag": "disables", "ability": "nyx_assassin_spiked_carapace", "quote": "stunning the source of the damage"},
+    {"tag": "invisibility", "ability": "nyx_assassin_burrow", "quote": "While burrowed, Nyx Assassin is stationary, unable to attack, and invisible"},
+    {"tag": "invisibility", "ability": "nyx_assassin_vendetta", "quote": "Nyx Assassin becomes invisible"}
+  ]},
+  {"heroId": 89, "displayName": "Naga Siren", "tags": [
+    {"tag": "illusions", "ability": "naga_siren_mirror_image", "quote": "Creates multiple images of Naga Siren under her control"},
+    {"tag": "disables", "ability": "naga_siren_ensnare", "quote": "traps them in place, preventing movement or blinking"},
+    {"tag": "evasion", "ability": "naga_siren_eelskin", "quote": "Naga Siren has bonus evasion"},
+    {"tag": "disables", "ability": "naga_siren_song_of_the_siren", "quote": "they cannot act or be attacked"}
+  ]},
+  {"heroId": 90, "displayName": "Keeper of the Light", "tags": [
+    {"tag": "healing", "ability": "keeper_of_the_light_spirit_form", "quote": "allows Illuminate to be channeled by a separate spirit and heal allies"}
+  ]},
+  {"heroId": 91, "displayName": "Io", "tags": [
+    {"tag": "disables", "ability": "wisp_tether", "quote": "Tethers Io to an allied unit"},
+    {"tag": "healing", "ability": "wisp_overcharge", "quote": "health regeneration based on max health"}
+  ]},
+  {"heroId": 102, "displayName": "Abaddon", "tags": [
+    {"tag": "healing", "ability": "abaddon_death_coil", "quote": "Friendly units are healed and have their movement speed increased."},
+    {"tag": "healing", "ability": "abaddon_borrowed_time", "quote": "all damage dealt to you will heal instead of harm"}
+  ]},
+  {"heroId": 103, "displayName": "Elder Titan", "tags": [
+    {"tag": "disables", "ability": "elder_titan_echo_stomp", "quote": "knocking nearby enemy units unconscious"}
+  ]},
+  {"heroId": 104, "displayName": "Legion Commander", "tags": [
+    {"tag": "silences", "ability": "legion_commander_duel", "quote": "the target enemy hero cannot use abilities"}
+  ]},
+  {"heroId": 105, "displayName": "Techies", "tags": [
+    {"tag": "disables", "ability": "techies_reactive_tazer", "quote": "are temporarily disarmed"},
+    {"tag": "disables", "ability": "techies_suicide", "quote": "stun enemies"}
+  ]},
+  {"heroId": 106, "displayName": "Ember Spirit", "tags": [
+    {"tag": "disables", "ability": "ember_spirit_searing_chains", "quote": "anchoring them in place"}
+  ]},
+  {"heroId": 107, "displayName": "Earth Spirit", "tags": [
+    {"tag": "disables", "ability": "earth_spirit_rolling_boulder", "quote": "stunning enemy units"},
+    {"tag": "silences", "ability": "earth_spirit_geomagnetic_grip", "quote": "Enemies struck by the gripped target will be silenced."}
+  ]},
+  {"heroId": 108, "displayName": "Underlord", "tags": [
+    {"tag": "disables", "ability": "abyssal_underlord_pit_of_malice", "quote": "damaged and rooted"}
+  ]},
+  {"heroId": 109, "displayName": "Terrorblade", "tags": [
+    {"tag": "illusions", "ability": "terrorblade_reflection", "quote": "brings forth an invulnerable dark reflection of all enemy heroes"},
+    {"tag": "illusions", "ability": "terrorblade_conjure_image", "quote": "Creates an illusion of Terrorblade that deals damage."},
+    {"tag": "disables", "ability": "terrorblade_terror_wave", "quote": "forcing enemy heroes to become Feared"}
+  ]},
+  {"heroId": 110, "displayName": "Phoenix", "tags": [
+    {"tag": "healing", "ability": "phoenix_sun_ray", "quote": "heals allies for a base amount plus a percentage of their max health"},
+    {"tag": "disables", "ability": "phoenix_supernova", "quote": "stunning all nearby enemies"},
+    {"tag": "healing", "ability": "phoenix_supernova", "quote": "restoring Phoenix to full health and mana"}
+  ]},
+  {"heroId": 111, "displayName": "Oracle", "tags": [
+    {"tag": "disables", "ability": "oracle_fortunes_end", "quote": "damages, roots, and dispels enemies"},
+    {"tag": "disables", "ability": "oracle_fates_edict", "quote": "disarming them"},
+    {"tag": "healing", "ability": "oracle_purifying_flames", "quote": "cause them to regenerate health over time"},
+    {"tag": "healing", "ability": "oracle_rain_of_destiny", "quote": "Allies in the area heal"}
+  ]},
+  {"heroId": 112, "displayName": "Winter Wyvern", "tags": [
+    {"tag": "disables", "ability": "winter_wyvern_cold_embrace", "quote": "freezing them solid"},
+    {"tag": "healing", "ability": "winter_wyvern_cold_embrace", "quote": "healing a base amount as well as a percentage of their maximum health each second"},
+    {"tag": "disables", "ability": "winter_wyvern_winters_curse", "quote": "freezes an enemy in place"}
+  ]},
+  {"heroId": 113, "displayName": "Arc Warden", "tags": [
+    {"tag": "evasion", "ability": "arc_warden_magnetic_field", "quote": "protects allied units within it by evading attacks coming from outside the field"},
+    {"tag": "illusions", "ability": "arc_warden_tempest_double", "quote": "create a perfect electrical duplication of itself"}
+  ]},
+  {"heroId": 114, "displayName": "Monkey King", "tags": [
+    {"tag": "disables", "ability": "monkey_king_boundless_strike", "quote": "stunning enemies in a line"},
+    {"tag": "disables", "ability": "monkey_king_tree_dance", "quote": "he falls and is stunned for 3s"}
+  ]},
+  {"heroId": 119, "displayName": "Dark Willow", "tags": [
+    {"tag": "disables", "ability": "dark_willow_bramble_maze", "quote": "Enemies that walk into a bramble are rooted"},
+    {"tag": "disables", "ability": "dark_willow_cursed_crown", "quote": "the target and nearby enemies are stunned"},
+    {"tag": "disables", "ability": "dark_willow_terrorize", "quote": "all enemies in the target area become fearful"}
+  ]},
+  {"heroId": 120, "displayName": "Pangolier", "tags": [
+    {"tag": "disables", "ability": "pangolier_gyroshell", "quote": "stunning them when they land"}
+  ]},
+  {"heroId": 121, "displayName": "Grimstroke", "tags": [
+    {"tag": "silences", "ability": "grimstroke_ink_creature", "quote": "the phantom damages and silences"},
+    {"tag": "disables", "ability": "grimstroke_spirit_walk", "quote": "applies damage and stun in an area around the unit"},
+    {"tag": "disables", "ability": "grimstroke_soul_chain", "quote": "preventing both from moving away from each other"}
+  ]},
+  {"heroId": 123, "displayName": "Hoodwink", "tags": [
+    {"tag": "disables", "ability": "hoodwink_bushwhack", "quote": "Tosses a net trap that stuns enemies if they are near a tree"},
+    {"tag": "invisibility", "ability": "hoodwink_decoy", "quote": "Hoodwink turns invisible"},
+    {"tag": "illusions", "ability": "hoodwink_decoy", "quote": "creates a decoy illusion"}
+  ]},
+  {"heroId": 126, "displayName": "Void Spirit", "tags": []},
+  {"heroId": 128, "displayName": "Snapfire", "tags": [
+    {"tag": "disables", "ability": "snapfire_firesnap_cookie", "quote": "stuns and damages enemies in the landing zone"},
+    {"tag": "disables", "ability": "snapfire_spit_creep", "quote": "causing impact damage and stun in a large area"}
+  ]},
+  {"heroId": 129, "displayName": "Mars", "tags": [
+    {"tag": "disables", "ability": "mars_spear", "quote": "they will be impaled to it and stunned"},
+    {"tag": "disables", "ability": "mars_arena_of_blood", "quote": "block enemy attacks and movement"}
+  ]},
+  {"heroId": 131, "displayName": "Ring Master", "tags": [
+    {"tag": "silences", "ability": "ringmaster_the_box", "quote": "They are also untargetable, muted, silenced, and disarmed."}
+  ]},
+  {"heroId": 135, "displayName": "Dawnbreaker", "tags": [
+    {"tag": "disables", "ability": "dawnbreaker_fire_wreath", "quote": "On the final strike, she smashes her hammer down, stunning and damaging enemies in front of her."},
+    {"tag": "healing", "ability": "dawnbreaker_solar_guardian", "quote": "Each pulse damages enemies and heals allies."},
+    {"tag": "disables", "ability": "dawnbreaker_solar_guardian", "quote": "she flies to the target location and deals additional damage and stuns enemies upon landing."}
+  ]},
+  {"heroId": 136, "displayName": "Marci", "tags": [
+    {"tag": "disables", "ability": "marci_companion_run", "quote": "Upon reaching the unit, Marci lunges to her final destination, damaging and stunning enemies where she lands."}
+  ]},
+  {"heroId": 137, "displayName": "Primal Beast", "tags": [
+    {"tag": "disables", "ability": "primal_beast_onslaught", "quote": "Enemy units are damaged and stunned on impact."},
+    {"tag": "disables", "ability": "primal_beast_rock_throw", "quote": "throws a rock at the target location that stuns enemies"},
+    {"tag": "disables", "ability": "primal_beast_pulverize", "quote": "damaging and mini-stunning any enemies caught in the AoE"}
+  ]},
+  {"heroId": 138, "displayName": "Muerta", "tags": []},
+  {"heroId": 145, "displayName": "Kez", "tags": [
+    {"tag": "disables", "ability": "kez_kazurai_katana", "quote": "impale the target with his attack, preventing them from moving or turning"},
+    {"tag": "silences", "ability": "kez_talon_toss", "quote": "applying a fixed damage attack and silence"},
+    {"tag": "invisibility", "ability": "kez_ravens_veil", "quote": "gains bonus movement speed and invisibility until he attacks or casts a spell"},
+    {"tag": "disables", "ability": "kez_shodo_sai", "quote": "that Hero is stunned for 0.4s"}
+  ]},
+  {"heroId": 150, "displayName": "Bex", "tags": []},
+  {"heroId": 155, "displayName": "Largo", "tags": [
+    {"tag": "disables", "ability": "largo_frogstomp", "quote": "dealing damage and ministuns"},
+    {"tag": "healing", "ability": "largo_catchy_lick", "quote": "grants Largo temporary health regeneration."},
+    {"tag": "healing", "ability": "largo_song_good_vibrations", "quote": "Largo plays a song that heals nearby friendly heroes."}
+  ]}
+]

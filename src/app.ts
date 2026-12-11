@@ -7,6 +7,7 @@ import path from 'node:path';
 import QRCode from 'qrcode';
 import packageJson from '../package.json' with { type: 'json' };
 import { suggestBuild } from './algorithms/build-order.ts';
+import { suggestCounters } from './algorithms/stats-and-counters.ts';
 import { loadHeroes } from './data/heroes.ts';
 import { loadItems } from './data/items.ts';
 import { loadPatch } from './data/patch.ts';
@@ -96,19 +97,27 @@ export async function startApp(options: {
     const names = slots === undefined ? [] : [...slots.inventory, ...slots.backpack, ...slots.stash];
     return names.filter((name): name is string => name !== null);
   };
-  const currentBuild = () => {
+  const suggestionInput = () => {
     const snapshot = match.snapshot;
     const heroId = snapshot?.hero?.id;
     if (heroId === undefined || stats === undefined) return undefined;
     const consumed = [snapshot?.hero?.hasScepter === true ? 'ultimate_scepter' : [], snapshot?.hero?.hasShard === true ? 'aghanims_shard' : []].flat();
-    return suggestBuild({
+    return {
       slices: filterByDataSource(stats.slices(heroId), matchSetup.dataSource),
       position: matchSetup.myPosition ?? undefined,
       items,
       held: heldItems(snapshot),
       seen: [...seen.items, ...consumed],
       gold: snapshot?.gold,
-    });
+    };
+  };
+  const currentBuild = () => {
+    const suggestion = suggestionInput();
+    return suggestion === undefined ? undefined : suggestBuild({ ...suggestion, shown: matchSetup.buildCount });
+  };
+  const currentCounters = () => {
+    const suggestion = suggestionInput();
+    return suggestion === undefined ? undefined : suggestCounters({ ...suggestion, enemies: matchSetup.enemies, shown: matchSetup.counterCount });
   };
 
   const requestStats = () => {
@@ -133,6 +142,7 @@ export async function startApp(options: {
       setup: matchSetup,
       stratz,
       build: currentBuild(),
+      counters: currentCounters(),
       onboarding: currentOnboarding({ setup, progress, stratzSaved: stratz.saved, phoneReachable: phoneUrl !== undefined }),
     }),
     changeSetup: (action) => {

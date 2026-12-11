@@ -343,7 +343,7 @@ describe('phone page', () => {
     assert.equal(events.contentType, 'text/event-stream');
     const first = await events.next();
     assert.equal(first.match.phase, 'no-game');
-    assert.deepEqual(first.setup, { myPosition: null, enemies: [], dataSource: 'auto' });
+    assert.deepEqual(first.setup, { myPosition: null, enemies: [], dataSource: 'auto', algorithm: 'build-order', buildCount: 3, counterCount: 10 });
     assert.equal(typeof first.serverTime, 'number');
     assert.ok(first.onboarding);
     assert.equal(first.onboarding.step, 'find-dota');
@@ -543,9 +543,12 @@ describe('match setup', () => {
       myPosition: 3,
       enemies: [{ heroId: 2, position: null }],
       dataSource: 'auto',
+      algorithm: 'build-order',
+      buildCount: 3,
+      counterCount: 10,
     });
     assert.equal((await post(app.port, gsiPost('B', token))).status, 200);
-    assert.deepEqual((await events.next()).setup, { matchId: 'B', myPosition: 3, enemies: [], dataSource: 'auto' });
+    assert.deepEqual((await events.next()).setup, { matchId: 'B', myPosition: 3, enemies: [], dataSource: 'auto', algorithm: 'build-order', buildCount: 3, counterCount: 10 });
   });
 
   test('the setup survives a restart of the app', async () => {

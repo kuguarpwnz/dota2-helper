@@ -46,6 +46,7 @@ const input = (overrides: Partial<CounterInput> = {}): CounterInput => ({
   seen: [],
   gold: undefined,
   enemies: [],
+  shown: 10,
   ...overrides,
 });
 
