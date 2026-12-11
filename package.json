@@ -11,6 +11,7 @@
     "dev": "node src/main.ts --record --no-open",
     "replay": "node src/replay.ts",
     "generate:hero-threats": "node src/generate-hero-threats.ts",
+    "generate:hero-names": "node src/generate-hero-names.ts",
     "typecheck": "tsc",
     "lint": "eslint .",
     "test": "node --test"
