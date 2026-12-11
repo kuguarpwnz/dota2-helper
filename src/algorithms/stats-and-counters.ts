@@ -1,7 +1,7 @@
 import type { Item } from '../data/items.ts';
 import type { EnemyPick, Position } from '../match-setup/match-setup.ts';
 import type { StatsSlice } from '../stats/slice.ts';
-import { COUNTER_ITEMS, positionWeight } from './shared/counter-item-map.ts';
+import { counterItemsFor, positionWeight } from './shared/counter-item-map.ts';
 import { annotateGold } from './shared/gold.ts';
 import { HERO_THREATS } from './shared/hero-threats.ts';
 import { chooseSlice, countItems, MIN_SHARE, shareOf } from './shared/item-counts.ts';
@@ -48,7 +48,7 @@ export function suggestCounters(input: CounterInput): CounterSuggestions | undef
   for (const enemy of input.enemies) {
     const weight = positionWeight(enemy.position);
     for (const threat of HERO_THREATS[enemy.heroId] ?? []) {
-      for (const item of COUNTER_ITEMS[threat]) {
+      for (const item of counterItemsFor(threat)) {
         scores.set(item, (scores.get(item) ?? 0) + weight);
         contributors.set(item, (contributors.get(item) ?? new Set()).add(enemy.heroId));
       }
