@@ -140,7 +140,9 @@ export function renderPage({ phone }: PageContent): string {
   h3 { font-size: 0.875rem; margin: 0.75rem 0 0.375rem; color: #9aa4b1; font-weight: 600; }
   button { font: inherit; color: inherit; background: #2a2e35; border: 1px solid #3a3f47; border-radius: 6px; padding: 0.4rem 0.6rem; cursor: pointer; }
   button[aria-pressed="true"] { background: #1f6f3f; border-color: #2e9a59; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
   .positions { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+  .data-source-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
   .positions.compact { grid-area: positions; }
   .positions.compact button { min-width: 2.25rem; padding: 0.3rem 0; }
   #enemies { list-style: none; margin: 0; padding: 0; }
@@ -203,6 +205,10 @@ export function renderPage({ phone }: PageContent): string {
   <section id="build" class="app-section">
     <h2>Next items</h2>
     <p id="build-empty" class="muted" hidden></p>
+    <div id="data-source-row" class="data-source-row">
+      <span class="muted">Data source</span>
+      <div id="data-source" class="positions"></div>
+    </div>
     <ol id="build-list"></ol>
     <p id="build-source" class="build-note muted" hidden></p>
   </section>
@@ -290,6 +296,7 @@ const search = document.getElementById('hero-search');
 const heroGrid = document.getElementById('hero-grid');
 const stratzSection = document.getElementById('stratz');
 const buildEmpty = document.getElementById('build-empty');
+const dataSourcePicker = document.getElementById('data-source');
 const buildList = document.getElementById('build-list');
 const buildSource = document.getElementById('build-source');
 
@@ -414,6 +421,23 @@ function element(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+const DATA_SOURCES = ['stratz', 'opendota'];
+const DATA_SOURCE_LABELS = ['STRATZ', 'OpenDota'];
+
+// Unlike a position, there is no "off" state here, so a pick always stays picked, never toggles back to null.
+function dataSourceButtons(selected, stratzSaved) {
+  return DATA_SOURCES.map((source, i) => {
+    const button = element('button', '', DATA_SOURCE_LABELS[i]);
+    button.type = 'button';
+    const disabled = source === 'stratz' && !stratzSaved;
+    button.disabled = disabled;
+    if (disabled) button.title = 'Add a STRATZ token in Settings to use this.';
+    button.setAttribute('aria-pressed', String(source === selected));
+    button.onclick = () => sendAction({ kind: 'set-data-source', dataSource: source });
+    return button;
+  });
 }
 
 function positionButtons(selected, labels, describe, onPick) {
@@ -551,9 +575,24 @@ function buildRow(step) {
 }
 
 // The source string names exactly one provider, such as "STRATZ item purchases, ..." or "OpenDota item timings".
-// Credit only that one: showing both would claim the build mixed them, and it never does.
+const isStratzSource = (source) => source.startsWith('STRATZ');
+
+// Credit only that one provider: showing both would claim the build mixed them, and it never does.
 function creditSource(source) {
-  return source.startsWith('STRATZ') ? ['https://stratz.com', 'STRATZ'] : ['https://www.opendota.com', 'OpenDota'];
+  return isStratzSource(source) ? ['https://stratz.com', 'STRATZ'] : ['https://www.opendota.com', 'OpenDota'];
+}
+
+let renderedDataSourceKey;
+
+// "auto" is never shown as a pick of its own: the picker always shows the provider actually in effect,
+// so there is no third, ambiguous state to look at, only STRATZ or OpenDota, one of them already selected.
+// STRATZ stays visible even without a saved token, just disabled, so there is something to find, not nothing.
+function renderDataSourcePicker(dataSource, stratzSaved, build) {
+  const effective = dataSource !== 'auto' ? dataSource : build && isStratzSource(build.source) ? 'stratz' : 'opendota';
+  const key = effective + ':' + stratzSaved;
+  if (key === renderedDataSourceKey) return;
+  renderedDataSourceKey = key;
+  dataSourcePicker.replaceChildren(...dataSourceButtons(effective, stratzSaved));
 }
 
 function buildSourceLine(source) {
@@ -760,6 +799,7 @@ function render(state) {
     return [dt, dd];
   }));
   renderItems(s.items, s.hero);
+  renderDataSourcePicker(state.setup.dataSource, state.stratz.saved, state.build);
   renderBuild(state.build, match.snapshot);
   renderSetup(state);
   renderStratz(stratzView, state.stratz);

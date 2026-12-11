@@ -32,4 +32,9 @@ describe('filterByDataSource', () => {
       ['stratz/item-purchases'],
     );
   });
+
+  test('falls back to every slice when the chosen provider has none loaded', () => {
+    const opendotaOnly = [slice('opendota/item-timings')];
+    assert.deepEqual(filterByDataSource(opendotaOnly, 'stratz'), opendotaOnly);
+  });
 });
