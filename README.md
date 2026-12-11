@@ -2,7 +2,7 @@
 
 Suggests Dota 2 items on your phone while you play. It reads your own hero, gold, items, and game clock through Dota's Game State Integration, and you enter the enemy heroes once per match.
 
-This project is in early development. The plan and milestones are in [docs/mvp-plan.md](docs/mvp-plan.md).
+This project is in early development. The goals are in [docs/goals.md](docs/goals.md).
 
 ## Run it
 
