@@ -140,6 +140,7 @@ export function renderPage({ phone }: PageContent): string {
   h3 { font-size: 0.875rem; margin: 0.75rem 0 0.375rem; color: #9aa4b1; font-weight: 600; }
   button { font: inherit; color: inherit; background: #2a2e35; border: 1px solid #3a3f47; border-radius: 6px; padding: 0.4rem 0.6rem; cursor: pointer; }
   button[aria-pressed="true"] { background: #1f6f3f; border-color: #2e9a59; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
   .positions { display: flex; flex-wrap: wrap; gap: 0.375rem; }
   .data-source-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
   .positions.compact { grid-area: positions; }
@@ -204,7 +205,7 @@ export function renderPage({ phone }: PageContent): string {
   <section id="build" class="app-section">
     <h2>Next items</h2>
     <p id="build-empty" class="muted" hidden></p>
-    <div id="data-source-row" class="data-source-row" hidden>
+    <div id="data-source-row" class="data-source-row">
       <span class="muted">Data source</span>
       <div id="data-source" class="positions"></div>
     </div>
@@ -295,7 +296,6 @@ const search = document.getElementById('hero-search');
 const heroGrid = document.getElementById('hero-grid');
 const stratzSection = document.getElementById('stratz');
 const buildEmpty = document.getElementById('build-empty');
-const dataSourceRow = document.getElementById('data-source-row');
 const dataSourcePicker = document.getElementById('data-source');
 const buildList = document.getElementById('build-list');
 const buildSource = document.getElementById('build-source');
@@ -427,10 +427,13 @@ const DATA_SOURCES = ['stratz', 'opendota'];
 const DATA_SOURCE_LABELS = ['STRATZ', 'OpenDota'];
 
 // Unlike a position, there is no "off" state here, so a pick always stays picked, never toggles back to null.
-function dataSourceButtons(selected) {
+function dataSourceButtons(selected, stratzSaved) {
   return DATA_SOURCES.map((source, i) => {
     const button = element('button', '', DATA_SOURCE_LABELS[i]);
     button.type = 'button';
+    const disabled = source === 'stratz' && !stratzSaved;
+    button.disabled = disabled;
+    if (disabled) button.title = 'Add a STRATZ token in Settings to use this.';
     button.setAttribute('aria-pressed', String(source === selected));
     button.onclick = () => sendAction({ kind: 'set-data-source', dataSource: source });
     return button;
@@ -583,13 +586,13 @@ let renderedDataSourceKey;
 
 // "auto" is never shown as a pick of its own: the picker always shows the provider actually in effect,
 // so there is no third, ambiguous state to look at, only STRATZ or OpenDota, one of them already selected.
+// STRATZ stays visible even without a saved token, just disabled, so there is something to find, not nothing.
 function renderDataSourcePicker(dataSource, stratzSaved, build) {
-  dataSourceRow.hidden = !stratzSaved;
-  if (!stratzSaved) return;
   const effective = dataSource !== 'auto' ? dataSource : build && isStratzSource(build.source) ? 'stratz' : 'opendota';
-  if (effective === renderedDataSourceKey) return;
-  renderedDataSourceKey = effective;
-  dataSourcePicker.replaceChildren(...dataSourceButtons(effective));
+  const key = effective + ':' + stratzSaved;
+  if (key === renderedDataSourceKey) return;
+  renderedDataSourceKey = key;
+  dataSourcePicker.replaceChildren(...dataSourceButtons(effective, stratzSaved));
 }
 
 function buildSourceLine(source) {

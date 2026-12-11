@@ -23,6 +23,10 @@ export type StatsSlice = {
 
 // Restricts slices to one provider's own, by your explicit choice, not by what an algorithm would otherwise pick.
 // "auto" returns every slice unchanged, so an algorithm's own selection still runs across all of them.
+// A pick with nothing loaded for it falls back to every slice too, so losing a STRATZ token after pinning
+// "stratz" degrades to the normal pick instead of silently emptying the build.
 export function filterByDataSource(slices: StatsSlice[], dataSource: DataSource): StatsSlice[] {
-  return dataSource === 'auto' ? slices : slices.filter((slice) => slice.id.startsWith(dataSource + '/'));
+  if (dataSource === 'auto') return slices;
+  const chosen = slices.filter((slice) => slice.id.startsWith(dataSource + '/'));
+  return chosen.length > 0 ? chosen : slices;
 }
