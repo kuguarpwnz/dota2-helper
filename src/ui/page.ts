@@ -139,7 +139,7 @@ export function renderPage({ phone }: PageContent): string {
   [hidden] { display: none !important; }
   h3 { font-size: 0.875rem; margin: 0.75rem 0 0.375rem; color: #9aa4b1; font-weight: 600; }
   button { font: inherit; color: inherit; background: #2a2e35; border: 1px solid #3a3f47; border-radius: 6px; padding: 0.4rem 0.6rem; cursor: pointer; }
-  button[aria-pressed="true"] { background: #1f6f3f; border-color: #2e9a59; }
+  button[aria-pressed="true"] { border-color: #e6e6e6; box-shadow: 0 0 0 1px #e6e6e6; }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
   .positions { display: flex; flex-wrap: wrap; gap: 0.375rem; }
   .data-source-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
