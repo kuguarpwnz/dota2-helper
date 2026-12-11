@@ -1,11 +1,12 @@
 import type { Item } from '../data/items.ts';
 import type { EnemyPick, Position } from '../match-setup/match-setup.ts';
 import type { StatsSlice } from '../stats/slice.ts';
-import { buildOrder, chooseSlice, SHOWN as BUILD_SHOWN, type BuildStep, type Suggestion } from './build-order.ts';
 import { COUNTER_ITEMS, positionWeight } from './shared/counter-item-map.ts';
 import { annotateGold } from './shared/gold.ts';
 import { HERO_THREATS } from './shared/hero-threats.ts';
+import { chooseSlice, countItems, MIN_SHARE, shareOf } from './shared/item-counts.ts';
 import { within } from './shared/ownership.ts';
+import type { Step, Suggestion } from './shared/suggestion.ts';
 
 export type CounterInput = {
   slices: StatsSlice[];
@@ -17,32 +18,30 @@ export type CounterInput = {
   enemies: EnemyPick[];
 };
 
-// counters lists the enemy hero ids that voted for this item; empty for a plain build-order
-// item. The phone uses this to tell the two kinds of suggestion apart: a build-order item's
-// share is a purchase percentage, a counter item's share is a summed, unbounded score.
-export type CounterStep = BuildStep & { counters: number[] };
+// counters names the enemy hero ids whose threats voted for this item, so the phone can say
+// who it answers instead of a purchase percentage, which doesn't apply to a counter score.
+export type CounterStep = Step & { counters: number[] };
 export type CounterSuggestion = Suggestion & { counters: number[] };
 export type CounterSuggestions = { source: string; suggestions: CounterSuggestion[] };
 
 const SHOWN = 10;
 
-// Rule 1, build order: the next build items, in their usual order, always come first.
-// Rule 2, counters: every enemy's threats vote, weighted by position, for their counter items.
-// An item countering several enemies' threats outscores one that only one enemy calls for.
-// Rule 3, fit: a counter item is kept only if players of your hero and position buy it often
-// enough on its own, the same bar the build order itself uses.
+// Answers one question only: what to buy against this enemy draft. It does not know about the
+// build-order algorithm or show its items; the phone's "Next items" tab already covers that.
+//
+// Every enemy's tagged threats vote, weighted by position, for their counter items: a position 1
+// threat counts more than a position 5 one, an unknown position counts as a middling one. An item
+// two enemies' threats both call for outscores one only one enemy calls for, since the votes add
+// up. A counter item is kept only if players of your hero and position buy it often enough on
+// their own, the same bar any item in their usual build has to clear, so an item that is a great
+// answer on paper but not one your hero ever buys does not show up (no Monkey King Bar on a
+// support just because the enemy has evasion).
 export function suggestCounters(input: CounterInput): CounterSuggestions | undefined {
   const slice = chooseSlice(input.slices, input.position);
   if (slice === undefined) return undefined;
   const byName = new Map(input.items.map((item) => [item.name, item]));
   const done = within([...input.held, ...input.seen], byName);
-
-  // Rule 3's fit bar covers the whole build; Rule 1's own slots cover only the next few,
-  // same as the build-order algorithm, leaving room for a counter item to earn its place.
-  const order = buildOrder(slice);
-  const fit = new Set(order.map((step) => step.item));
-  const buildSteps: CounterStep[] = order.filter((step) => !done.has(step.item)).slice(0, BUILD_SHOWN).map((step) => ({ ...step, counters: [] }));
-  const built = new Set(buildSteps.map((step) => step.item));
+  const counts = countItems(slice);
 
   const scores = new Map<string, number>();
   const contributors = new Map<string, Set<number>>();
@@ -55,11 +54,17 @@ export function suggestCounters(input: CounterInput): CounterSuggestions | undef
       }
     }
   }
-  const counterSteps: CounterStep[] = [...scores]
-    .filter(([item, score]) => score > 0 && fit.has(item) && !done.has(item) && !built.has(item))
+  const steps: CounterStep[] = [...scores]
+    .filter(([item, score]) => score > 0 && shareOf(counts, item) >= MIN_SHARE && !done.has(item))
     .toSorted((a, b) => b[1] - a[1])
-    .map(([item, score]) => ({ item, share: score, minute: undefined, confident: false, counters: [...(contributors.get(item) ?? [])].sort((a, b) => a - b) }));
+    .slice(0, SHOWN)
+    .map(([item, score]) => ({
+      item,
+      share: score,
+      minute: undefined,
+      confident: false,
+      counters: [...(contributors.get(item) ?? [])].sort((a, b) => a - b),
+    }));
 
-  const steps = [...buildSteps, ...counterSteps].slice(0, SHOWN);
   return { source: slice.label, suggestions: annotateGold(steps, input.items, input.held, input.gold) };
 }

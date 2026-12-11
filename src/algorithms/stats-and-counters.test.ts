@@ -12,11 +12,7 @@ const BRISTLEBACK = 99; // untagged: no threat the generator's rules recognize
 const item = (name: string, cost: number): Item => ({ id: name.length, name, displayName: name, cost, image: '', components: [] });
 
 const ITEMS: Item[] = [
-  item('tango', 90),
   item('magic_wand', 450),
-  item('quelling_blade', 200),
-  item('ring_of_health', 700),
-  item('boots', 500),
   item('monkey_king_bar', 4700),
   item('assault', 4550),
   item('black_king_bar', 4050),
@@ -24,9 +20,8 @@ const ITEMS: Item[] = [
 
 const at = (name: string, minute: number, count: number): ItemPurchaseRow => ({ item: name, window: { from: minute * 60, to: (minute + 1) * 60 }, count, wins: undefined });
 
-// Four items ahead of monkey_king_bar in the usual build, so it falls outside the next
-// few build-order slots and only a counter score (or holding the earlier items) can
-// still bring it into the list.
+// This hero's data buys Magic Wand in every game and Monkey King Bar in a real but small share
+// of them (a situational pick, not a core item), and never buys Assault Cuirass at all.
 const slice = (overrides: Partial<StatsSlice> = {}): StatsSlice => ({
   id: 'test/purchases',
   label: 'Test purchases, Divine–Immortal',
@@ -37,7 +32,7 @@ const slice = (overrides: Partial<StatsSlice> = {}): StatsSlice => ({
   brackets: ['divine-immortal'],
   counts: 'matches',
   population: undefined,
-  rows: [at('magic_wand', 3, 1000), at('quelling_blade', 4, 900), at('ring_of_health', 6, 850), at('boots', 7, 800), at('monkey_king_bar', 20, 100)],
+  rows: [at('magic_wand', 3, 1000), at('monkey_king_bar', 20, 100)],
   ...overrides,
 });
 
@@ -57,31 +52,26 @@ const input = (overrides: Partial<CounterInput> = {}): CounterInput => ({
 const names = (overrides: Partial<CounterInput>) => suggestCounters(input(overrides))?.suggestions.map((s) => s.item);
 
 describe('suggestCounters', () => {
-  test('lists an evasion counter the enemy calls for and your hero buys', () => {
-    assert.ok(names({ enemies: [enemy(PHANTOM_ASSASSIN)] })?.includes('monkey_king_bar'));
-  });
-
-  test('a build-order item carries no counters, a counter item names who it answers', () => {
+  test('lists an evasion counter the enemy calls for and your hero buys, naming who it answers', () => {
     const result = suggestCounters(input({ enemies: [enemy(PHANTOM_ASSASSIN)] }));
-
-    assert.deepEqual(result?.suggestions.find((s) => s.item === 'magic_wand')?.counters, []);
     assert.deepEqual(result?.suggestions.find((s) => s.item === 'monkey_king_bar')?.counters, [PHANTOM_ASSASSIN]);
   });
 
   test('drops a counter item your hero and position do not buy, even when an enemy calls for it', () => {
     // This hero's own slice never buys Assault Cuirass, so it stays off the list even
     // though Phantom Assassin's physical burst threat would otherwise suggest it.
-    const noAssault = slice({ rows: [at('magic_wand', 2, 900)] });
-    assert.ok(!names({ slices: [noAssault], enemies: [enemy(PHANTOM_ASSASSIN)] })?.includes('assault'));
+    assert.ok(!names({ enemies: [enemy(PHANTOM_ASSASSIN)] })?.includes('assault'));
   });
 
-  test('the next build items always come before any counter item', () => {
-    assert.deepEqual(names({ enemies: [enemy(PHANTOM_ASSASSIN)] }), ['magic_wand', 'quelling_blade', 'ring_of_health', 'monkey_king_bar']);
+  test('never suggests a plain build-order item on its own account, only an item an enemy calls for', () => {
+    // Magic Wand is this hero's single most-bought item, but no enemy's threat maps to it,
+    // so it never appears here; this algorithm answers only "what counters the enemy draft".
+    assert.ok(!names({ enemies: [enemy(PHANTOM_ASSASSIN)] })?.includes('magic_wand'));
   });
 
   test('two enemies with the same threat score higher than either alone', () => {
-    const one = suggestCounters(input({ held: ['magic_wand'], enemies: [enemy(PHANTOM_ASSASSIN)] }));
-    const two = suggestCounters(input({ held: ['magic_wand'], enemies: [enemy(PHANTOM_ASSASSIN), enemy(NAGA_SIREN)] }));
+    const one = suggestCounters(input({ enemies: [enemy(PHANTOM_ASSASSIN)] }));
+    const two = suggestCounters(input({ enemies: [enemy(PHANTOM_ASSASSIN), enemy(NAGA_SIREN)] }));
 
     const oneScore = one?.suggestions.find((s) => s.item === 'monkey_king_bar')?.share;
     const twoScore = two?.suggestions.find((s) => s.item === 'monkey_king_bar')?.share;
@@ -89,21 +79,24 @@ describe('suggestCounters', () => {
   });
 
   test('a position 1 enemy counts more than the same enemy at position 5', () => {
-    const core = suggestCounters(input({ held: ['magic_wand'], enemies: [enemy(PHANTOM_ASSASSIN, 1)] }));
-    const support = suggestCounters(input({ held: ['magic_wand'], enemies: [enemy(PHANTOM_ASSASSIN, 5)] }));
+    const core = suggestCounters(input({ enemies: [enemy(PHANTOM_ASSASSIN, 1)] }));
+    const support = suggestCounters(input({ enemies: [enemy(PHANTOM_ASSASSIN, 5)] }));
 
     const coreScore = core?.suggestions.find((s) => s.item === 'monkey_king_bar')?.share;
     const supportScore = support?.suggestions.find((s) => s.item === 'monkey_king_bar')?.share;
     assert.ok(coreScore !== undefined && supportScore !== undefined && coreScore > supportScore);
   });
 
-  test('without enemies it still suggests the next build items, same as build-order alone', () => {
-    assert.deepEqual(names({}), ['magic_wand', 'quelling_blade', 'ring_of_health']);
+  test('without enemies it suggests nothing, even though the build order has plenty of items', () => {
+    assert.deepEqual(names({}), []);
   });
 
   test('an enemy with no tagged threats suggests no counter items', () => {
-    const held = ['magic_wand', 'quelling_blade', 'ring_of_health', 'boots', 'monkey_king_bar'];
-    assert.deepEqual(names({ held, enemies: [enemy(BRISTLEBACK)] }), []);
+    assert.deepEqual(names({ enemies: [enemy(BRISTLEBACK)] }), []);
+  });
+
+  test('drops an item you already hold, even when an enemy still calls for it', () => {
+    assert.ok(!names({ held: ['monkey_king_bar'], enemies: [enemy(PHANTOM_ASSASSIN)] })?.includes('monkey_king_bar'));
   });
 
   test('gives nothing without a slice that counts matches', () => {
