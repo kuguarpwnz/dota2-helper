@@ -61,6 +61,13 @@ describe('suggestCounters', () => {
     assert.ok(names({ enemies: [enemy(PHANTOM_ASSASSIN)] })?.includes('monkey_king_bar'));
   });
 
+  test('a build-order item carries no counters, a counter item names who it answers', () => {
+    const result = suggestCounters(input({ enemies: [enemy(PHANTOM_ASSASSIN)] }));
+
+    assert.deepEqual(result?.suggestions.find((s) => s.item === 'magic_wand')?.counters, []);
+    assert.deepEqual(result?.suggestions.find((s) => s.item === 'monkey_king_bar')?.counters, [PHANTOM_ASSASSIN]);
+  });
+
   test('drops a counter item your hero and position do not buy, even when an enemy calls for it', () => {
     // This hero's own slice never buys Assault Cuirass, so it stays off the list even
     // though Phantom Assassin's physical burst threat would otherwise suggest it.

@@ -17,7 +17,12 @@ export type CounterInput = {
   enemies: EnemyPick[];
 };
 
-export type CounterSuggestions = { source: string; suggestions: Suggestion[] };
+// counters lists the enemy hero ids that voted for this item; empty for a plain build-order
+// item. The phone uses this to tell the two kinds of suggestion apart: a build-order item's
+// share is a purchase percentage, a counter item's share is a summed, unbounded score.
+export type CounterStep = BuildStep & { counters: number[] };
+export type CounterSuggestion = Suggestion & { counters: number[] };
+export type CounterSuggestions = { source: string; suggestions: CounterSuggestion[] };
 
 const SHOWN = 10;
 
@@ -36,20 +41,24 @@ export function suggestCounters(input: CounterInput): CounterSuggestions | undef
   // same as the build-order algorithm, leaving room for a counter item to earn its place.
   const order = buildOrder(slice);
   const fit = new Set(order.map((step) => step.item));
-  const buildSteps = order.filter((step) => !done.has(step.item)).slice(0, BUILD_SHOWN);
+  const buildSteps: CounterStep[] = order.filter((step) => !done.has(step.item)).slice(0, BUILD_SHOWN).map((step) => ({ ...step, counters: [] }));
   const built = new Set(buildSteps.map((step) => step.item));
 
   const scores = new Map<string, number>();
+  const contributors = new Map<string, Set<number>>();
   for (const enemy of input.enemies) {
     const weight = positionWeight(enemy.position);
     for (const threat of HERO_THREATS[enemy.heroId] ?? []) {
-      for (const item of COUNTER_ITEMS[threat]) scores.set(item, (scores.get(item) ?? 0) + weight);
+      for (const item of COUNTER_ITEMS[threat]) {
+        scores.set(item, (scores.get(item) ?? 0) + weight);
+        contributors.set(item, (contributors.get(item) ?? new Set()).add(enemy.heroId));
+      }
     }
   }
-  const counterSteps: BuildStep[] = [...scores]
+  const counterSteps: CounterStep[] = [...scores]
     .filter(([item, score]) => score > 0 && fit.has(item) && !done.has(item) && !built.has(item))
     .toSorted((a, b) => b[1] - a[1])
-    .map(([item, score]) => ({ item, share: score, minute: undefined, confident: false }));
+    .map(([item, score]) => ({ item, share: score, minute: undefined, confident: false, counters: [...(contributors.get(item) ?? [])].sort((a, b) => a - b) }));
 
   const steps = [...buildSteps, ...counterSteps].slice(0, SHOWN);
   return { source: slice.label, suggestions: annotateGold(steps, input.items, input.held, input.gold) };
