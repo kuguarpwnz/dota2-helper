@@ -23,7 +23,7 @@ import { appDataDir, ensureSecret } from './setup/app-data.ts';
 import type { Host } from './setup/host.ts';
 import { GSI_RATE_ENV, parseGsiRate } from './setup/gsi-config.ts';
 import { describeSetup, runSetup, setupLogLines } from './setup/setup.ts';
-import type { StatsSlice } from './stats/slice.ts';
+import { filterByDataSource, type StatsSlice } from './stats/slice.ts';
 import { hoursToMs, parseStatsRefreshHours, STATS_REFRESH_ENV } from './stats/refresh.ts';
 import { createStatsStore } from './stats/store.ts';
 import { lanAddresses } from './ui/lan.ts';
@@ -102,7 +102,7 @@ export async function startApp(options: {
     if (heroId === undefined || stats === undefined) return undefined;
     const consumed = [snapshot?.hero?.hasScepter === true ? 'ultimate_scepter' : [], snapshot?.hero?.hasShard === true ? 'aghanims_shard' : []].flat();
     return suggestBuild({
-      slices: stats.slices(heroId),
+      slices: filterByDataSource(stats.slices(heroId), matchSetup.dataSource),
       position: matchSetup.myPosition ?? undefined,
       items,
       held: heldItems(snapshot),

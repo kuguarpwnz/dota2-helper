@@ -92,7 +92,12 @@ describe('setupForMatch', () => {
   const setup = apply({ ...EMPTY_SETUP, matchId: 'A' }, { kind: 'set-my-position', position: 4 }, add(1));
 
   test('a new match ID clears the enemies and keeps your position', () => {
-    assert.deepEqual(setupForMatch(setup, 'B'), { matchId: 'B', myPosition: 4, enemies: [] });
+    assert.deepEqual(setupForMatch(setup, 'B'), { matchId: 'B', myPosition: 4, enemies: [], dataSource: 'auto' });
+  });
+
+  test('a new match ID keeps your data source too', () => {
+    const withSource = apply(setup, { kind: 'set-data-source', dataSource: 'stratz' });
+    assert.equal(setupForMatch(withSource, 'B').dataSource, 'stratz');
   });
 
   test('the same match ID leaves the setup unchanged', () => {
@@ -116,6 +121,13 @@ describe('parseSetupAction', () => {
       position: 5,
     });
     assert.deepEqual(parseSetupAction({ kind: 'clear-enemies' }), { kind: 'clear-enemies' });
+    assert.deepEqual(parseSetupAction({ kind: 'set-data-source', dataSource: 'stratz' }), { kind: 'set-data-source', dataSource: 'stratz' });
+  });
+
+  test('rejects an unknown data source', () => {
+    for (const dataSource of ['STRATZ', 'opendata', '', undefined, null]) {
+      assert.equal(parseSetupAction({ kind: 'set-data-source', dataSource }), undefined, String(dataSource));
+    }
   });
 
   test('rejects unknown kinds and non-objects', () => {
@@ -156,7 +168,13 @@ describe('parseMatchSetup', () => {
       matchId: 'A',
       myPosition: null,
       enemies: [{ heroId: 1, position: 1 }, ...[2, 3, 4, 5].map((heroId) => ({ heroId, position: null }))],
+      dataSource: 'auto',
     });
     assert.deepEqual(parseMatchSetup('garbage'), EMPTY_SETUP);
+  });
+
+  test('rejects an unknown saved data source and falls back to auto', () => {
+    assert.equal(parseMatchSetup({ matchId: 'A', dataSource: 'bogus' }).dataSource, 'auto');
+    assert.equal(parseMatchSetup({ matchId: 'A', dataSource: 'stratz' }).dataSource, 'stratz');
   });
 });

@@ -1,4 +1,4 @@
-import type { Position } from '../match-setup/match-setup.ts';
+import type { DataSource, Position } from '../match-setup/match-setup.ts';
 
 export type Bracket = 'herald-guardian' | 'crusader-archon' | 'legend-ancient' | 'divine-immortal';
 
@@ -20,3 +20,9 @@ export type StatsSlice = {
   population: number | undefined;
   rows: ItemPurchaseRow[];
 };
+
+// Restricts slices to one provider's own, by your explicit choice, not by what an algorithm would otherwise pick.
+// "auto" returns every slice unchanged, so an algorithm's own selection still runs across all of them.
+export function filterByDataSource(slices: StatsSlice[], dataSource: DataSource): StatsSlice[] {
+  return dataSource === 'auto' ? slices : slices.filter((slice) => slice.id.startsWith(dataSource + '/'));
+}
