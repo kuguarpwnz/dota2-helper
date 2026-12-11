@@ -2,26 +2,31 @@ import { isJsonObject } from '../gsi/snapshot.ts';
 
 export type Position = 1 | 2 | 3 | 4 | 5;
 export type EnemyPick = { heroId: number; position: Position | null };
-export type MatchSetup = { matchId: string | undefined; myPosition: Position | null; enemies: EnemyPick[] };
+// "auto" picks a slice by what it covers, the same as always. "stratz" and "opendota" restrict it to that provider's slices.
+export type DataSource = 'auto' | 'stratz' | 'opendota';
+export type MatchSetup = { matchId: string | undefined; myPosition: Position | null; enemies: EnemyPick[]; dataSource: DataSource };
 export type SetupAction =
   | { kind: 'set-my-position'; position: Position | null }
   | { kind: 'add-enemy'; heroId: number }
   | { kind: 'remove-enemy'; heroId: number }
   | { kind: 'set-enemy-position'; heroId: number; position: Position | null }
-  | { kind: 'clear-enemies' };
+  | { kind: 'clear-enemies' }
+  | { kind: 'set-data-source'; dataSource: DataSource };
 export type SetupContext = { heroIds: Set<number>; myHeroId: number | undefined };
 
-export const EMPTY_SETUP: MatchSetup = { matchId: undefined, myPosition: null, enemies: [] };
+export const EMPTY_SETUP: MatchSetup = { matchId: undefined, myPosition: null, enemies: [], dataSource: 'auto' };
 
 const MAX_ENEMIES = 5;
+const DATA_SOURCES: DataSource[] = ['auto', 'stratz', 'opendota'];
 
 const isHeroId = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0;
 const isPosition = (value: unknown): value is Position => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 5;
 const isPositionOrNull = (value: unknown): value is Position | null => value === null || isPosition(value);
+const isDataSource = (value: unknown): value is DataSource => DATA_SOURCES.includes(value as DataSource);
 
 export function parseSetupAction(raw: unknown): SetupAction | undefined {
   if (!isJsonObject(raw)) return undefined;
-  const { kind, heroId, position } = raw;
+  const { kind, heroId, position, dataSource } = raw;
   switch (kind) {
     case 'set-my-position':
       return isPositionOrNull(position) ? { kind, position } : undefined;
@@ -30,6 +35,8 @@ export function parseSetupAction(raw: unknown): SetupAction | undefined {
       return isHeroId(heroId) ? { kind, heroId } : undefined;
     case 'set-enemy-position':
       return isHeroId(heroId) && isPositionOrNull(position) ? { kind, heroId, position } : undefined;
+    case 'set-data-source':
+      return isDataSource(dataSource) ? { kind, dataSource } : undefined;
     case 'clear-enemies':
       return { kind };
     default:
@@ -68,13 +75,15 @@ export function applySetupAction(
     }
     case 'clear-enemies':
       return { setup: { ...setup, enemies: [] } };
+    case 'set-data-source':
+      return { setup: { ...setup, dataSource: action.dataSource } };
   }
 }
 
 export function setupForMatch(setup: MatchSetup, matchId: string | undefined): MatchSetup {
   if (matchId === setup.matchId) return setup;
   if (setup.matchId === undefined) return { ...setup, matchId };
-  return { matchId, myPosition: setup.myPosition, enemies: [] };
+  return { matchId, myPosition: setup.myPosition, enemies: [], dataSource: setup.dataSource };
 }
 
 export function parseMatchSetup(raw: unknown): MatchSetup {
@@ -83,6 +92,7 @@ export function parseMatchSetup(raw: unknown): MatchSetup {
     matchId: typeof raw.matchId === 'string' ? raw.matchId : undefined,
     myPosition: isPosition(raw.myPosition) ? raw.myPosition : null,
     enemies: [],
+    dataSource: isDataSource(raw.dataSource) ? raw.dataSource : 'auto',
   };
   const picks = Array.isArray(raw.enemies) ? raw.enemies.filter(isJsonObject) : [];
   const context = { heroIds: new Set(picks.map((pick) => pick.heroId).filter(isHeroId)), myHeroId: undefined };
