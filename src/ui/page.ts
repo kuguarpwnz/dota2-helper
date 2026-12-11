@@ -167,7 +167,7 @@ export function renderPage({ phone }: PageContent): string {
   #clear-enemies { margin-top: 0.5rem; }
   a { color: #7fb4ff; }
   #hero-search, .stratz-input { width: 100%; font: inherit; color: inherit; background: #121417; border: 1px solid #3a3f47; border-radius: 6px; padding: 0.5rem 0.6rem; }
-  #hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 0.375rem; margin-top: 0.5rem; }
+  #hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); align-content: start; gap: 0.375rem; margin-top: 0.5rem; }
   .tile { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.25rem; font-size: 0.75rem; line-height: 1.2; min-width: 0; }
   .tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: #121417; }
   .stratz-steps { margin: 0.5rem 0; padding-left: 1.25rem; }
