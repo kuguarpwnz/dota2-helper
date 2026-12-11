@@ -205,7 +205,6 @@ export function renderPage({ phone }: PageContent): string {
     <p id="build-empty" class="muted" hidden></p>
     <ol id="build-list"></ol>
     <p id="build-source" class="build-note muted" hidden></p>
-    <p id="build-credit" class="build-note muted" hidden></p>
   </section>
   <section class="app-section">
     <h2>Live</h2>
@@ -293,7 +292,6 @@ const stratzSection = document.getElementById('stratz');
 const buildEmpty = document.getElementById('build-empty');
 const buildList = document.getElementById('build-list');
 const buildSource = document.getElementById('build-source');
-const buildCredit = document.getElementById('build-credit');
 
 let latest;
 let heroes;
@@ -558,6 +556,11 @@ function creditSource(source) {
   return source.startsWith('STRATZ') ? ['https://stratz.com', 'STRATZ'] : ['https://www.opendota.com', 'OpenDota'];
 }
 
+function buildSourceLine(source) {
+  const [href, text] = creditSource(source);
+  return ['Build from ', link(href, text), source.slice(text.length), '.'];
+}
+
 function renderBuild(build, snapshot) {
   const empty = !snapshot?.hero
     ? 'Pick a hero in Dota 2 to see what to buy next.'
@@ -570,12 +573,7 @@ function renderBuild(build, snapshot) {
   buildEmpty.textContent = empty ?? '';
   buildList.replaceChildren(...(build?.suggestions ?? []).map(buildRow));
   buildSource.hidden = !build;
-  buildSource.textContent = build ? 'Build from ' + build.source + '.' : '';
-  buildCredit.hidden = !build;
-  if (build) {
-    const [href, text] = creditSource(build.source);
-    buildCredit.replaceChildren('Data from ', link(href, text), '.');
-  }
+  buildSource.replaceChildren(...(build ? buildSourceLine(build.source) : []));
 }
 
 function buildStratz(container) {
